@@ -1,5 +1,6 @@
 /* Admin-only. Document and preview surfaces are opaque in both appearances. */
-@layer components {
+@layer properties, theme, base, components, admin-editors, utilities;
+@layer admin-editors {
 :is(.workbench-form, .article-editor-form, .editor-dialog) [hidden] { display: none !important; }
 .shell.workbench-shell, .shell.article-editor-shell {
   width: min(92rem, calc(100% - 2 * clamp(0.75rem, 2vw, 1.5rem)));

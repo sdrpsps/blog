@@ -1,3 +1,4 @@
+@layer properties, theme, base, components, admin-editors, utilities;
 @import "tailwindcss";
 
 @theme inline {
