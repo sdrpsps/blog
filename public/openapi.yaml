@@ -1,0 +1,145 @@
+openapi: 3.1.0
+info:
+  title: Sunny's Space Draft API
+  version: 1.0.0
+  description: Submit Markdown written by the site owner. The owner reviews and publishes it in the browser.
+servers:
+  - url: https://bytespark.me
+security:
+  - AgentToken: []
+paths:
+  /api/v1/drafts:
+    post:
+      operationId: createDraft
+      summary: Submit a draft
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          description: Reuse this key only when retrying the same payload.
+          schema: { type: string, minLength: 1, maxLength: 128, pattern: '^[\w./:-]+$' }
+      requestBody:
+        $ref: '#/components/requestBodies/Draft'
+      responses:
+        '201':
+          description: Draft created
+          headers:
+            Location:
+              schema: { type: string }
+            ETag:
+              $ref: '#/components/headers/DraftETag'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        '200':
+          $ref: '#/components/responses/Draft'
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/v1/drafts/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getDraft
+      summary: Read an Agent-owned draft and its publication status
+      responses:
+        '200': { $ref: '#/components/responses/Draft' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateDraft
+      summary: Replace an Agent-owned draft
+      description: Supply the full draft. The slug is fixed. Any active public version stays visible until the owner publishes this revision.
+      parameters:
+        - in: header
+          name: If-Match
+          required: true
+          description: The quoted ETag of the current draft.
+          schema: { type: string }
+      requestBody:
+        $ref: '#/components/requestBodies/Draft'
+      responses:
+        '200': { $ref: '#/components/responses/Draft' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '428': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    AgentToken:
+      type: http
+      scheme: bearer
+  headers:
+    DraftETag:
+      description: Quoted revision identifier. Pass this value as If-Match on update.
+      schema: { type: string }
+  requestBodies:
+    Draft:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/DraftInput' }
+  responses:
+    Draft:
+      description: Current draft and publication status
+      headers:
+        ETag:
+          $ref: '#/components/headers/DraftETag'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Draft' }
+    Error:
+      description: The status code identifies the problem.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+  schemas:
+    DraftInput:
+      type: object
+      additionalProperties: false
+      required: [slug, title, markdown]
+      properties:
+        slug: { type: string, maxLength: 180, pattern: '^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$' }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        markdown: { type: string, minLength: 1, maxLength: 100000 }
+        summary: { type: [string, 'null'], maxLength: 500 }
+        tags:
+          type: array
+          maxItems: 12
+          items: { type: string, minLength: 1, maxLength: 40 }
+        cover:
+          type: [string, 'null']
+          maxLength: 2048
+          description: HTTPS URL or site-root path.
+    Draft:
+      type: object
+      required: [id, slug, title, markdown, summary, tags, cover, version, status, hasPublishedVersion, updatedAt]
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        title: { type: string }
+        markdown: { type: string }
+        summary: { type: [string, 'null'] }
+        tags:
+          type: array
+          items: { type: string }
+        cover: { type: [string, 'null'] }
+        version: { type: string }
+        status: { type: string, enum: [draft, published] }
+        hasPublishedVersion: { type: boolean }
+        updatedAt: { type: string, format: date-time }

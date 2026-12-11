@@ -1,0 +1,28 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import ArticleListItem from '../../components/ArticleListItem.astro';
+import { listPublic } from '../../lib/blog';
+const all = await listPublic(env.DB);
+const tag = Astro.url.searchParams.get('tag');
+const tags = [...new Set(all.flatMap(post => post.tags))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+const posts = tag ? all.filter(post => post.tags.includes(tag)) : all;
+---
+<Layout title="文章" canonical="/posts">
+  <main id="main" class="shell inner">
+    <header class="page-heading">
+      <h1>文章</h1>
+      <p>共 {posts.length} 篇</p>
+    </header>
+    {tags.length > 0 && <nav class="tag-filter" aria-label="筛选标签">
+      <a class="tag-pill" href="/posts" aria-current={!tag ? 'page' : undefined}>全部</a>
+      {tags.map(value => <a class="tag-pill" href={`/posts?tag=${encodeURIComponent(value)}`} aria-current={tag === value ? 'page' : undefined}>{value}</a>)}
+    </nav>}
+    {posts.length > 0 ? <div class="grouped-list">
+      {posts.map(post => <ArticleListItem post={post} heading="h2" />)}
+    </div> : <div class="empty">
+      <p>{tag ? '没有匹配此标签的文章。' : '还没有公开文章。'}</p>
+      {tag && <a class="text-link" href="/posts">查看全部文章 <span aria-hidden="true">↗</span></a>}
+    </div>}
+  </main>
+</Layout>

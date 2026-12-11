@@ -1,0 +1,85 @@
+---
+import '../styles/admin-editors.css';
+interface Props {
+  values: { slug: string; title: string; code: string; css: string };
+  editing?: boolean;
+  saved?: boolean;
+  exportName?: string | null;
+}
+const { values, editing = false, saved = false, exportName } = Astro.props;
+---
+<form method="post" class="draft-form workbench-form" data-widget-workbench>
+  <header class="workbench-heading">
+    <div>
+      <a href="/admin/widgets" class="text-link"><span aria-hidden="true">←</span> 返回交互组件</a>
+      <h1>{editing ? '编辑组件' : '新建组件'}</h1>
+    </div>
+    <div class="editor-actions">
+      {saved && <span class="status-badge status-published" role="status">已保存</span>}
+      <slot name="actions" />
+      {editing && <button type="button" class="btn-secondary btn-sm" data-copy hidden>复制引用</button>}
+      <button class="btn-primary btn-sm" type="submit" name="intent" value="save">{editing ? '保存组件' : '创建组件'}</button>
+    </div>
+  </header>
+  <slot />
+  <div class="form-pair workbench-fields">
+    <label>名称<input name="title" value={values.title} required maxlength="120" /></label>
+    <label>组件标识<input name="slug" value={values.slug} required readonly={editing} maxlength="49" pattern="[a-z0-9][a-z0-9\x2d]{0,48}" placeholder={editing ? undefined : 'example-widget'} /></label>
+  </div>
+  <div class="ui-segmented workbench-mobile" role="group" aria-label="工作台视图" data-mobile-tabs hidden>
+    <button type="button" data-pane="code" aria-pressed="true">编辑代码</button>
+    <button type="button" data-pane="preview" aria-pressed="false">查看预览</button>
+  </div>
+  <div class="workbench-split" data-active-pane="code">
+    <section class="workbench-editor-pane editor-panel" id="widget-code" aria-label="组件代码">
+      <div class="editor-bar" data-file-tabs hidden>
+        <div class="ui-segmented" role="group" aria-label="源码文件">
+        <button type="button" class="btn-secondary" data-file="code" aria-pressed="true">Widget.tsx</button>
+        <button type="button" class="btn-secondary" data-file="css" aria-pressed="false">styles.css</button>
+        </div>
+      </div>
+      <div class="workbench-monaco" data-monaco hidden></div>
+      <p class="workbench-position editor-bar" data-position hidden></p>
+      <div data-code-fallback>
+        <label>React 源码（TSX）<textarea name="code" class="markdown-editor" rows="12" required maxlength="100000" spellcheck="false">{values.code}</textarea></label>
+        <label>样式（CSS）<textarea name="css" class="code-editor" rows="7" maxlength="50000" spellcheck="false">{values.css}</textarea></label>
+      </div>
+    </section>
+    <div class="workbench-divider" role="separator" tabindex="0" aria-label="调整代码区域宽度" aria-controls="widget-code" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="52" hidden></div>
+    <section class="workbench-preview-pane editor-panel" aria-label="实时预览" data-preview hidden>
+      <div class="editor-bar editor-actions preview-toolbar">
+        <h2>实时预览</h2>
+        <select aria-label="组件导出" data-export data-initial-export={exportName ?? ''}><option value="">默认导出</option></select>
+        <button type="button" class="btn-secondary btn-sm" aria-haspopup="dialog" data-props-open>测试参数</button>
+        <button type="button" class="btn-secondary btn-sm" data-run>重新运行</button>
+      </div>
+      <p class="form-error workbench-error" role="status" data-preview-error hidden></p>
+      <iframe title="组件实时预览" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+      <div class="editor-bar workbench-reference" data-reference-bar hidden>
+        <code data-reference></code>
+        <span class="admin-meta" data-copy-status role="status"></span>
+      </div>
+    </section>
+  </div>
+</form>
+<dialog class="editor-dialog" aria-labelledby="workbench-props-title" data-props-dialog>
+  <form class="draft-form editor-dialog-box" method="dialog" data-props-form>
+    <header class="editor-dialog-head">
+      <h2 id="workbench-props-title">测试组件参数</h2>
+      <button type="button" class="tool-btn dialog-close" data-props-cancel aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+    </header>
+    <div class="editor-dialog-body">
+      <div class="editor-dialog-fields">
+        <label>参数（Props）<input data-props placeholder="text=ABCD&amp;step=2" maxlength="1000" /></label>
+      </div>
+    </div>
+    <footer class="editor-dialog-actions">
+      <button type="button" class="btn-secondary btn-sm" data-props-clear hidden>清空</button>
+      <button type="submit" class="btn-primary btn-sm">应用并运行</button>
+    </footer>
+  </form>
+</dialog>
+<script>
+  import { initializeWidgetWorkbench } from '../lib/admin/widget-workbench';
+  document.querySelectorAll<HTMLFormElement>('[data-widget-workbench]').forEach(initializeWidgetWorkbench);
+</script>

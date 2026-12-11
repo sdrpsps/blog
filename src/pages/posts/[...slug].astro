@@ -1,0 +1,47 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import ArticleBody from '../../components/ArticleBody.astro';
+import NotFound from '../../components/NotFound.astro';
+import { decodeRouteParam, formatDay, getPublic, postPath } from '../../lib/blog';
+import { config } from '../../lib/config';
+const slug = decodeRouteParam(Astro.params.slug);
+const post = await getPublic(env.DB, slug);
+if (!post) Astro.response.status = 404;
+const tags = post?.tags ?? [];
+const { repo, repoId, categoryId } = config.giscus;
+---
+{post ? <Layout title={post.title} description={post.summary ?? undefined} image={post.cover} canonical={postPath(post.slug)} showProgress>
+  <main id="main" class="reading-page inner">
+    <article>
+      <header class="post-heading">
+        <a href="/posts" class="text-link"><span aria-hidden="true">←</span> 返回文章</a>
+        <h1>{post.title}</h1>
+        <div class="post-meta">
+          {tags.map(tag => <a class="tag-pill" href={`/posts?tag=${encodeURIComponent(tag)}`}>{tag}</a>)}
+          <time datetime={post.publishedAt}>{formatDay(post.publishedAt)}</time>
+        </div>
+        {post.summary && <p class="post-intro">{post.summary}</p>}
+      </header>
+      <ArticleBody markdown={post.markdown} cover={post.cover} />
+    </article>
+    <section class="comments-card" id="comments" aria-labelledby="comments-title">
+      <h2 id="comments-title">评论</h2>
+      <giscus-widget repo={repo} repo-id={repoId} category-id={categoryId} mapping="pathname" strict="0" reactions-enabled="1" emit-metadata="0" input-position="top" theme="preferred_color_scheme" lang="zh-CN" loading="lazy"></giscus-widget>
+      <noscript><p>启用 JavaScript 后可查看评论。</p></noscript>
+    </section>
+  </main>
+  <script is:inline type="module">
+    const comments = document.getElementById('comments');
+    if (comments) {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        import('https://esm.sh/giscus').catch(() => {
+          comments.querySelector('giscus-widget').textContent = '暂时无法载入评论。';
+        });
+      }, { rootMargin: '200px' });
+      observer.observe(comments);
+    }
+  </script>
+</Layout> : <NotFound />}

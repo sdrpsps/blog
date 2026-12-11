@@ -1,0 +1,61 @@
+---
+import { config } from '../lib/config';
+import '../styles/globals.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string | null;
+  canonical?: string;
+  privatePage?: boolean;
+  editorPage?: boolean;
+  showProgress?: boolean;
+}
+const { title, description = config.metadata.description, image, canonical, privatePage = false, editorPage = false, showProgress = false } = Astro.props;
+const name = config.metadata.title;
+const fullTitle = title ? `${title} · ${name}` : name;
+const nav = [
+  { href: '/', name: '首页', icon: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z' },
+  { href: '/posts', name: '文章', icon: 'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6' },
+  { href: '/archive', name: '归档', icon: 'M3 4h18v5H3zM5 9v11h14V9m-9 4h4' },
+  { href: '/about', name: '关于', icon: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2' },
+];
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const current = (href: string) => path === href ? 'page' : href !== '/' && path.startsWith(href + '/') ? 'location' : undefined;
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="light dark" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {image && <meta property="og:image" content={new URL(image, Astro.site).href} />}
+    {canonical && <link rel="canonical" href={new URL(canonical, Astro.site).href} />}
+    {privatePage && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="icon" type="image/png" href="/avatar.jpg" />
+    <link rel="alternate" type="application/rss+xml" title={name} href="/rss.xml" />
+    <title>{fullTitle}</title>
+  </head>
+  <body data-editor-page={editorPage ? '' : undefined}>
+    <a href="#main" class="skip-link">跳到正文</a>
+    {showProgress && <div class="reading-progress" data-reading-progress aria-hidden="true"></div>}
+    <nav class="site-nav" aria-label="主导航">
+      {nav.map(({ href, name, icon }) => {
+        const active = current(href);
+        return <a href={href} aria-current={active}>
+          {active && <span class="site-nav-selection" aria-hidden="true"></span>}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icon} /></svg>
+          {name}
+        </a>;
+      })}
+    </nav>
+    <slot />
+    <footer class="shell site-footer">
+      <span>© {new Date().getUTCFullYear()} {config.author.name}</span>
+      <div class="footer-links"><a href="/rss.xml">RSS</a><a href={config.author.github}>GitHub</a></div>
+    </footer>
+  </body>
+</html>

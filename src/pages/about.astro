@@ -1,0 +1,26 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { config } from '../lib/config';
+export const prerender = true;
+const { author } = config;
+const links = [
+  { href: `mailto:${author.email}`, label: '发送邮件' },
+  { href: author.github, label: '查看 GitHub' },
+  { href: '/rss.xml', label: '订阅 RSS' },
+];
+---
+<Layout title="关于" canonical="/about">
+  <main id="main" class="shell inner about-page">
+    <header class="page-heading"><h1>关于</h1></header>
+    <section class="profile-card" aria-labelledby="author-name">
+      <img src="/avatar.jpg" alt="" width="80" height="80" />
+      <div><h2 id="author-name">{author.name}</h2><p>{author.bio}</p></div>
+      <p>{author.about}</p>
+    </section>
+    <nav class="grouped-list" aria-label="联系方式与订阅">
+      {links.map(({ href, label }) => <a class="contact-row" href={href}>
+        <span>{label}</span><span class="row-arrow" aria-hidden="true">↗</span>
+      </a>)}
+    </nav>
+  </main>
+</Layout>

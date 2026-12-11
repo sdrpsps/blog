@@ -1,0 +1,76 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../../../layouts/Layout.astro';
+import WidgetWorkbench from '../../../components/WidgetWorkbench.astro';
+import { assertFormOrigin, adminProblem } from '../../../lib/admin';
+import { deleteWidget, getWidget, saveWidget, widgetForm, widgetSchema, widgetSlug } from '../../../lib/widgets';
+
+const slug = widgetSlug.safeParse(Astro.params.slug);
+const widget = slug.success ? await getWidget(env.DB, slug.data) : undefined;
+if (!widget) return new Response('找不到交互组件。', { status: 404 });
+let values = { slug: widget.slug, title: widget.title, code: widget.code, css: widget.css };
+let errorMessage: string | undefined;
+if (Astro.request.method === 'POST') {
+  const denied = assertFormOrigin(Astro.request);
+  if (denied) return denied;
+  try {
+    const form = await Astro.request.formData();
+    if (form.get('intent') === 'delete') {
+      await deleteWidget(env.DB, widget.slug);
+      return Astro.redirect('/admin/widgets', 303);
+    }
+    if (form.get('intent') !== 'save') return new Response('不支持此操作。', { status: 400 });
+    values = { ...widgetForm(form), slug: widget.slug };
+    const parsed = widgetSchema.safeParse(values);
+    if (!parsed.success) {
+      Astro.response.status = 400;
+      errorMessage = '请检查组件名称及源码长度。';
+    } else {
+      await saveWidget(env.DB, parsed.data, Astro.locals.owner!);
+      return Astro.redirect(`/admin/widgets/${widget.slug}?saved=1`, 303);
+    }
+  } catch (error) {
+    const problem = adminProblem(error);
+    Astro.response.status = problem.status;
+    errorMessage = problem.message;
+  }
+}
+const exportName = Astro.url.searchParams.get('export')?.slice(0, 100);
+---
+<Layout title={`编辑组件 · ${widget.title}`} privatePage editorPage>
+  <main id="main" class="shell inner workbench-shell">
+    <WidgetWorkbench {values} editing saved={Astro.url.searchParams.get('saved') === '1'} {exportName}>
+      <button slot="actions" type="button" class="btn-danger btn-sm" aria-haspopup="dialog" data-delete-open>删除组件</button>
+      {errorMessage && <p class="form-error" role="alert">{errorMessage}</p>}
+    </WidgetWorkbench>
+    <dialog class="editor-dialog" aria-labelledby="delete-widget-title" aria-describedby="delete-widget-copy" data-delete-dialog>
+      <form method="post" class="draft-form editor-dialog-box">
+        <header class="editor-dialog-head">
+          <h2 id="delete-widget-title">删除组件</h2>
+          <button type="button" class="tool-btn dialog-close" data-delete-cancel aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+        </header>
+        <div class="editor-dialog-body">
+          <p class="editor-dialog-copy" id="delete-widget-copy">删除「{widget.title}」后，已引用此组件的文章将不再显示它。</p>
+        </div>
+        <footer class="editor-dialog-actions">
+          <button type="button" class="btn-secondary btn-sm" data-delete-cancel autofocus>取消</button>
+          <button type="submit" class="btn-danger btn-sm" name="intent" value="delete">确认删除</button>
+        </footer>
+      </form>
+    </dialog>
+  </main>
+</Layout>
+<script>
+  const trigger = document.querySelector<HTMLButtonElement>('[data-delete-open]');
+  const dialog = document.querySelector<HTMLDialogElement>('[data-delete-dialog]');
+  if (trigger && dialog) {
+    const close = () => {
+      dialog.close();
+      trigger.focus({ preventScroll: true });
+    };
+    trigger.addEventListener('click', () => dialog.showModal());
+    dialog.querySelectorAll('[data-delete-cancel]').forEach(button => button.addEventListener('click', close));
+    dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
+    dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+  }
+</script>

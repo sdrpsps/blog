@@ -1,0 +1,20 @@
+---
+import { formatDay, postPath, type PublicPost } from '../lib/blog';
+interface Props { post: PublicPost; heading?: 'h2' | 'h3'; }
+const { post, heading: Heading = 'h3' } = Astro.props;
+const tags = post.tags;
+---
+<a class="post-row" href={postPath(post.slug)}>
+  <time class="post-row-date" datetime={post.publishedAt}>{formatDay(post.publishedAt)}</time>
+  <div class="post-row-content">
+    <Heading>{post.title}</Heading>
+    {post.summary && <p>{post.summary}</p>}
+  </div>
+  {tags.length > 0 && <div class="post-tags">
+    {tags.map(tag => <span class="tag-badge">{tag}</span>)}
+  </div>}
+  <div class="post-row-end">
+    {post.cover && <img class="post-thumb" src={post.cover} alt="" width="72" height="54" loading="lazy" decoding="async" />}
+    <span class="row-arrow" aria-hidden="true">↗</span>
+  </div>
+</a>

@@ -1,0 +1,27 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import { formatDay, listDrafts } from '../../lib/blog';
+const drafts = await listDrafts(env.DB);
+---
+<Layout title="写作后台" privatePage>
+  <main id="main" class="shell inner admin-shell">
+    <header class="page-heading admin-heading">
+      <h1>写作后台</h1>
+      <div class="admin-heading">
+        <a class="btn-secondary" href="/admin/widgets">管理交互组件</a>
+        <a class="btn-primary" href="/admin/new">新建文章 <span aria-hidden="true">＋</span></a>
+        {Astro.locals.owner !== 'local-owner' && <form method="post" action="/auth/logout"><button class="btn-secondary" type="submit">退出登录</button></form>}
+      </div>
+    </header>
+    {drafts.length > 0 ? <div class="grouped-list">
+      {drafts.map(draft => <a class="admin-row contact-row" href={`/admin/${encodeURIComponent(draft.id)}`}>
+        <div>
+          <h2>{draft.title}</h2>
+          <div class="admin-meta"><time datetime={draft.createdAt}>{formatDay(draft.createdAt)}</time> · {draft.owner.startsWith('agent:') ? draft.owner : '站主'}</div>
+        </div>
+        <span class:list={["status-badge", draft.publicVersion === draft.version ? "status-published" : draft.publicVersion ? "status-pending" : "status-draft"]}>{draft.publicVersion === draft.version ? '已发布' : draft.publicVersion ? '有未发布更新' : '未发布'}</span>
+      </a>)}
+    </div> : <p class="empty">还没有稿件。</p>}
+  </main>
+</Layout>

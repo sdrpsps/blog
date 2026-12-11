@@ -1,0 +1,28 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../layouts/Layout.astro';
+import { formatDay, listPublic, postPath, type PublicPost } from '../lib/blog';
+const posts = await listPublic(env.DB);
+const years = new Map<string, PublicPost[]>();
+for (const post of posts) {
+  const year = post.publishedAt.slice(0, 4);
+  if (!years.has(year)) years.set(year, []);
+  years.get(year)!.push(post);
+}
+---
+<Layout title="归档" canonical="/archive">
+  <main id="main" class="shell inner">
+    <header class="page-heading"><h1>归档</h1></header>
+    {posts.length === 0 && <p class="empty">还没有公开文章。</p>}
+    {[...years].map(([year, items]) => <section class="archive-group">
+      <h2>{year}</h2>
+      <div class="grouped-list">
+        {items.map(post => <a class="archive-row" href={postPath(post.slug)}>
+          <time datetime={post.publishedAt}>{formatDay(post.publishedAt).slice(5)}</time>
+          <span>{post.title}</span>
+          <span class="row-arrow" aria-hidden="true">↗</span>
+        </a>)}
+      </div>
+    </section>)}
+  </main>
+</Layout>

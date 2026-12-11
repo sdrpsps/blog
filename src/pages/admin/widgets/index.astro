@@ -1,0 +1,22 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../../../layouts/Layout.astro';
+import { formatDay } from '../../../lib/blog';
+import { listWidgets } from '../../../lib/widgets';
+const widgets = await listWidgets(env.DB);
+---
+<Layout title="交互组件" privatePage>
+  <main id="main" class="shell inner admin-shell">
+    <a href="/admin" class="text-link"><span aria-hidden="true">←</span> 返回写作后台</a>
+    <header class="page-heading admin-heading">
+      <h1>交互组件</h1>
+      <a class="btn-primary" href="/admin/widgets/new">新建组件 <span aria-hidden="true">＋</span></a>
+    </header>
+    {widgets.length ? <div class="grouped-list">
+      {widgets.map(widget => <a class="admin-row contact-row" href={`/admin/widgets/${widget.slug}`}>
+        <div><h2>{widget.title}</h2><div class="admin-meta"><code>{widget.slug}</code></div></div>
+        <time class="admin-meta" datetime={widget.updatedAt}>{formatDay(widget.updatedAt)}</time>
+      </a>)}
+    </div> : <p class="empty">还没有交互组件。</p>}
+  </main>
+</Layout>

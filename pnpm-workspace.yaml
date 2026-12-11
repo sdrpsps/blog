@@ -1,0 +1,16 @@
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - '@astrojs/cloudflare@14.4.11'
+  - '@astrojs/internal-helpers@0.14.0'
+  - '@astrojs/markdown-satteri@0.5.0'
+  - '@astrojs/react-renderer@0.1.5'
+  - '@astrojs/react@7.1.10'
+  - '@astrojs/runtime@0.1.4'
+  - '@astrojs/vite-plugin-astro@0.1.5'
+  - astro@7.5.0
+  - '@cloudflare/workers-utils@0.64.0'
+  - miniflare@5.20261208.1
+  - wrangler@4.173.1

@@ -1,0 +1,281 @@
+---
+import { env } from 'cloudflare:workers';
+import { getWidgetsBySlugs } from '../lib/widgets';
+import { renderMarkdown } from '../lib/markdown.mjs';
+import WidgetBlock from './widgets/WidgetBlock.astro';
+import 'katex/dist/katex.min.css';
+interface Props { markdown: string; cover?: string | null; }
+const { markdown, cover } = Astro.props;
+const { segments, headings } = await renderMarkdown(markdown);
+const slugs = segments.flatMap(segment => segment.type === 'widget' ? [segment.name] : []);
+const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefined;
+---
+{cover && <figure class="article-cover-figure"><img class="post-cover" src={cover} alt="" decoding="async" /></figure>}
+<div class="reading-grid">
+  {headings.length > 0 && <aside class="reading-aside">
+    <button type="button" class="toc-trigger" aria-label="打开本文目录" aria-haspopup="dialog" aria-expanded="false" aria-controls="article-toc-panel" data-toc-trigger>
+      <svg class="toc-ring" viewBox="0 0 44 44" aria-hidden="true">
+        <circle class="toc-ring-track" cx="22" cy="22" r="20" />
+        <circle class="toc-ring-fill" cx="22" cy="22" r="20" pathLength="100" data-toc-ring />
+      </svg>
+      <svg class="toc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />
+      </svg>
+    </button>
+    <div class="article-toc-rail" data-toc-rail>
+      <span class="toc-title" id="article-toc-rail-title">本文目录</span>
+      <nav aria-labelledby="article-toc-rail-title" data-toc-nav>
+        {headings.map(({ id, level, text }) => <a class:list={[level > 2 && 'toc-sub']} href={`#${encodeURIComponent(id)}`}>{text}</a>)}
+      </nav>
+    </div>
+    <dialog id="article-toc-panel" class="article-toc" aria-labelledby="article-toc-title" data-toc-panel>
+      <div class="toc-sheet-grabber" aria-hidden="true" data-toc-swipe></div>
+      <div class="toc-sheet-head" data-toc-swipe>
+        <span class="toc-title" id="article-toc-title">本文目录</span>
+        <button type="button" class="toc-close" aria-label="关闭目录" data-toc-close>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+    </dialog>
+  </aside>}
+  <div class="article-card">
+    <div class="article-card-body">
+      <div class="prose">
+        {segments.map(segment => segment.type === 'html'
+          ? <Fragment set:html={segment.html} />
+          : <WidgetBlock name={segment.name} caption={segment.caption} props={segment.props} widget={widgets?.get(segment.name)} />)}
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const panel = document.querySelector<HTMLDialogElement>('[data-toc-panel]');
+  const trigger = document.querySelector<HTMLButtonElement>('[data-toc-trigger]');
+  const ring = document.querySelector<SVGCircleElement>('[data-toc-ring]');
+  const rail = document.querySelector<HTMLElement>('[data-toc-rail]');
+  const nav = document.querySelector<HTMLElement>('[data-toc-nav]');
+  const siteNav = document.querySelector('.site-nav');
+  const desktopNav = matchMedia('(min-width: 900px)');
+  const wideToc = matchMedia('(min-width: 1220px)');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const bar = document.querySelector<HTMLElement>('[data-reading-progress]');
+  const fallback = bar && !CSS.supports('animation-timeline: scroll()');
+  const links = Array.from(nav?.querySelectorAll('a') ?? []);
+  const headings = links.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+  const navBottom = () => desktopNav.matches ? (siteNav?.getBoundingClientRect().bottom ?? 0) : 0;
+  let frame = 0;
+
+  function update() {
+    const edge = navBottom() + 32;
+    const current = headings.findLastIndex(heading => heading && heading.getBoundingClientRect().top <= edge);
+    links.forEach((link, index) => {
+      if (index === current) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    const root = document.documentElement;
+    const distance = root.scrollHeight - root.clientHeight;
+    const progress = distance > 0 ? Math.min(1, Math.max(0, root.scrollTop / distance)) : 0;
+    if (ring && !wideToc.matches) ring.style.strokeDashoffset = String(100 * (1 - progress));
+    if (fallback && bar) bar.style.transform = `scaleX(${reducedMotion.matches ? 0 : progress})`;
+  }
+
+  function queueUpdate() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      update();
+    });
+  }
+
+  let cancelJump: (() => void) | undefined;
+
+  function documentTop(el: HTMLElement) {
+    let top = 0;
+    let current: HTMLElement | null = el;
+    while (current) {
+      top += current.offsetTop;
+      current = current.offsetParent as HTMLElement | null;
+      top += current?.clientTop ?? 0;
+    }
+    return top;
+  }
+
+  function jumpToHeading(heading: HTMLElement) {
+    const scroll = (behavior: ScrollBehavior) => {
+      const top = Math.max(0, documentTop(heading) - navBottom() - 16);
+      scrollTo({ top, behavior });
+    };
+    const pending = Array.from(document.querySelectorAll<HTMLImageElement>('.prose img'))
+      .filter(img => !img.complete && Boolean(img.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING));
+    if (pending.length) {
+      // Keep the landing point aligned only until images settle or the reader takes over.
+      const controller = new AbortController();
+      const { signal } = controller;
+      let remaining = pending.length;
+      const cancel = () => {
+        controller.abort();
+        clearTimeout(timeout);
+        cancelJump = undefined;
+      };
+      const timeout = window.setTimeout(cancel, 4000);
+      const settle = () => {
+        scroll('instant');
+        if (--remaining === 0) cancel();
+      };
+      cancelJump = cancel;
+      for (const event of ['wheel', 'touchstart', 'keydown', 'popstate']) {
+        addEventListener(event, cancel, { passive: true, signal });
+      }
+      for (const img of pending) {
+        img.addEventListener('load', settle, { once: true, signal });
+        img.addEventListener('error', settle, { once: true, signal });
+        img.loading = 'eager';
+      }
+    }
+    scroll(reducedMotion.matches ? 'instant' : 'smooth');
+  }
+
+  if (panel && trigger && rail && nav) {
+    const root = document.documentElement;
+    const background = Array.from(document.querySelectorAll<HTMLElement>('.post-heading, .article-cover-figure, .article-card, .comments-card, .preview-tools, .site-footer'));
+    let originTimer = 0;
+    let closeTimer = 0;
+    let closingReason: 'restore' | 'jump' | undefined;
+    let pendingFocusHeading: HTMLElement | undefined;
+
+    function applyBackgroundScale() {
+      if (reducedMotion.matches || wideToc.matches) return;
+      clearTimeout(originTimer);
+      // Scale the content blocks around the viewport center without wrapping fixed controls.
+      const tops = background.map(el => documentTop(el) - scrollY);
+      background.forEach((el, index) => {
+        el.style.transformOrigin = `50% ${Math.round(innerHeight / 2 - tops[index])}px`;
+      });
+      root.classList.add('toc-sheet-open');
+    }
+
+    function releaseBackgroundScale(immediate = false) {
+      root.classList.remove('toc-sheet-open');
+      clearTimeout(originTimer);
+      const clearOrigins = () => background.forEach(el => { el.style.transformOrigin = ''; });
+      if (immediate) clearOrigins();
+      else originTimer = window.setTimeout(clearOrigins, 380);
+    }
+
+    function clearClosing() {
+      clearTimeout(closeTimer);
+      closingReason = undefined;
+      if (panel) {
+        delete panel.dataset.closing;
+        panel.style.removeProperty('--sheet-exit-from');
+        panel.style.removeProperty('--sheet-backdrop-from');
+      }
+    }
+
+    function finishClose(reason: 'restore' | 'jump') {
+      panel?.close(reason);
+      clearClosing();
+    }
+
+    function requestClose(reason: 'restore' | 'jump' = 'restore', immediate = false) {
+      if (!panel?.open || (closingReason && !immediate)) return;
+      const skipMotion = immediate || reducedMotion.matches || wideToc.matches;
+      releaseBackgroundScale(skipMotion);
+      if (skipMotion) {
+        finishClose(closingReason ?? reason);
+        return;
+      }
+      // Reverse from the current frame if dismissal interrupts the opening motion.
+      panel.style.setProperty('--sheet-exit-from', getComputedStyle(panel).transform);
+      panel.style.setProperty('--sheet-backdrop-from', getComputedStyle(panel, '::backdrop').opacity);
+      closingReason = reason;
+      panel.dataset.closing = '';
+      closeTimer = window.setTimeout(() => finishClose(reason), 320);
+    }
+
+    trigger.addEventListener('click', () => {
+      if (wideToc.matches || panel.open || closingReason) return;
+      cancelJump?.();
+      update();
+      applyBackgroundScale();
+      panel.returnValue = '';
+      panel.appendChild(nav);
+      nav.setAttribute('aria-labelledby', 'article-toc-title');
+      panel.showModal();
+      trigger.setAttribute('aria-expanded', 'true');
+      const active = nav.querySelector('a[aria-current="location"]');
+      nav.scrollTop = active ? nav.scrollTop + active.getBoundingClientRect().top - nav.getBoundingClientRect().top
+        - (nav.clientHeight - active.getBoundingClientRect().height) / 2 : 0;
+    });
+    panel.querySelector('[data-toc-close]')?.addEventListener('click', () => requestClose());
+    panel.addEventListener('cancel', event => {
+      event.preventDefault();
+      requestClose();
+    });
+    panel.addEventListener('animationend', event => {
+      if (closingReason && event.target === panel && event.animationName === 'sheet-down' && !event.pseudoElement) {
+        finishClose(closingReason);
+      }
+    });
+    panel.addEventListener('close', () => {
+      if (panel.open) return;
+      clearClosing();
+      if (root.classList.contains('toc-sheet-open')) releaseBackgroundScale(true);
+      rail.appendChild(nav);
+      nav.setAttribute('aria-labelledby', 'article-toc-rail-title');
+      trigger.setAttribute('aria-expanded', 'false');
+      if (pendingFocusHeading) {
+        pendingFocusHeading.focus({ preventScroll: true });
+        pendingFocusHeading = undefined;
+      } else if (!wideToc.matches && panel.returnValue !== 'jump') {
+        trigger.focus({ preventScroll: true });
+      }
+    });
+    panel.addEventListener('click', event => {
+      if (event.target !== panel || !panel.open) return;
+      const rect = panel.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) requestClose();
+    });
+    panel.querySelectorAll<HTMLElement>('[data-toc-swipe]').forEach(handle => {
+      let startY = 0;
+      handle.addEventListener('touchstart', event => { startY = event.touches[0].clientY; }, { passive: true });
+      handle.addEventListener('touchend', event => {
+        if (event.changedTouches[0].clientY - startY > 48) requestClose();
+      });
+    });
+    wideToc.addEventListener('change', () => {
+      if (wideToc.matches) requestClose('jump', true);
+    });
+    reducedMotion.addEventListener('change', () => {
+      if (!reducedMotion.matches) return;
+      if (closingReason) requestClose(closingReason, true);
+      else releaseBackgroundScale(true);
+    });
+    nav.addEventListener('click', event => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
+      const link = event.target.closest<HTMLAnchorElement>('a');
+      const heading = link && headings[links.indexOf(link)];
+      if (!link || !heading) return;
+      event.preventDefault();
+      if (closingReason) return;
+      cancelJump?.();
+      if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+      heading.tabIndex = -1;
+      if (panel.open) {
+        pendingFocusHeading = heading;
+        requestClose('jump');
+      } else {
+        heading.focus({ preventScroll: true });
+      }
+      jumpToHeading(heading);
+    });
+  }
+  if (fallback) reducedMotion.addEventListener('change', queueUpdate);
+  if (panel || fallback) {
+    addEventListener('scroll', queueUpdate, { passive: true });
+    addEventListener('resize', queueUpdate);
+    queueUpdate();
+  }
+</script>

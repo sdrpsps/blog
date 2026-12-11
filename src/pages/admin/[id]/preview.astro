@@ -1,0 +1,69 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../../../layouts/Layout.astro';
+import ArticleBody from '../../../components/ArticleBody.astro';
+import { changePublication, decodeRouteParam, getDraft, getPublishedRevision, postPath } from '../../../lib/blog';
+import { adminProblem, assertFormOrigin } from '../../../lib/admin';
+const id = decodeRouteParam(Astro.params.id);
+const draft = await getDraft(env.DB, id);
+if (!draft) return new Response('找不到稿件。', { status: 404 });
+const draftPath = `/admin/${encodeURIComponent(draft.id)}`;
+const oldVersion = Astro.url.searchParams.get('version');
+const version = oldVersion ? await getPublishedRevision(env.DB, id, oldVersion) : draft;
+if (!version) return new Response('找不到该版本。', { status: 404 });
+let errorMessage: string | undefined;
+if (Astro.request.method === 'POST') {
+  const denied = assertFormOrigin(Astro.request);
+  if (denied) return denied;
+  try {
+    const data = await Astro.request.formData();
+    const action = data.get('action');
+    const target = String(data.get('version') ?? '');
+    const current = String(data.get('current') ?? '') || null;
+    if (action !== 'publish' && action !== 'restore' && action !== 'unpublish') {
+      return new Response('未知发布操作。', { status: 400 });
+    }
+    if (!target || (action !== 'unpublish' && target !== version.version)) {
+      return new Response('预览版本已变化，请重新核对。', { status: 409 });
+    }
+    await changePublication(env.DB, id, action, target, current, Astro.locals.owner!);
+    return Astro.redirect(action === 'unpublish' ? draftPath : postPath(draft.slug), 303);
+  } catch (error) {
+    const problem = adminProblem(error);
+    Astro.response.status = problem.status;
+    errorMessage = problem.message;
+  }
+}
+---
+<Layout title={'预览 · ' + version.title} privatePage>
+  <main id="main" class="reading-page inner">
+    <section class="preview-tools admin-card" aria-label="发布操作">
+      {errorMessage && <p class="form-error" role="alert">{errorMessage}</p>}
+      <div class="preview-cluster">
+        <a href={draftPath} class="text-link"><span aria-hidden="true">←</span> 返回编辑</a>
+        <span class:list={["status-badge", oldVersion ? "status-pending" : "status-draft"]}>{oldVersion ? '历史版本预览' : '草稿预览'}</span>
+      </div>
+      <div class="preview-cluster preview-actions">
+        {draft.publicVersion && <form method="post">
+          <input type="hidden" name="version" value={draft.publicVersion} />
+          <input type="hidden" name="current" value={draft.publicVersion} />
+          <button class="btn-danger btn-sm" type="submit" name="action" value="unpublish">下架文章</button>
+        </form>}
+        {version.version !== draft.publicVersion && <form method="post">
+          <input type="hidden" name="version" value={version.version} />
+          <input type="hidden" name="current" value={draft.publicVersion ?? ''} />
+          <button class="btn-primary btn-sm" type="submit" name="action" value={oldVersion ? 'restore' : 'publish'}>
+            {oldVersion ? '恢复此版本' : '发布文章'} <span aria-hidden="true">↗</span>
+          </button>
+        </form>}
+      </div>
+    </section>
+    <article>
+      <header class="post-heading">
+        <h1>{version.title}</h1>
+        {version.summary && <p class="post-intro">{version.summary}</p>}
+      </header>
+      <ArticleBody markdown={version.markdown} cover={version.cover} />
+    </article>
+  </main>
+</Layout>

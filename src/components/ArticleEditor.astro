@@ -1,0 +1,153 @@
+---
+import '../styles/admin-editors.css';
+interface Props {
+  values: { slug: string; title: string; summary: string; markdown: string; tags: string; cover: string };
+  widgets: { slug: string; title: string }[];
+  draftPath?: string;
+  publicPath?: string;
+  version?: string;
+}
+const { values, widgets, draftPath, publicPath, version } = Astro.props;
+const icons = {
+  bold: 'M6 4h7a4 4 0 0 1 0 8H6zm0 8h8a4 4 0 0 1 0 8H6z',
+  italic: 'M10 4h9M5 20h9M15 4 9 20', strike: 'M4 12h16M7 17c1 2 3 3 6 3 3 0 5-1 5-4 0-2-2-3-5-4S7 10 7 7c0-2 2-4 5-4 2 0 4 1 5 3',
+  code: 'm8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18', link: 'm10 13 4-4m-6 6-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 1 1-1a3 3 0 0 1 4 4l-4 4a3 3 0 0 1-4 0',
+  quote: 'M4 12h6v6H4v-6c0-4 1-6 4-7m6 7h6v6h-6v-6c0-4 1-6 4-7', bulletList: 'M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1',
+  orderedList: 'M10 7h10m-10 10h10M4 4h1v6m-2 0h4m-4 5c0-2 4-2 4 0 0 1-4 3-4 5h4', taskList: 'm3 6 2 2 3-4m-5 12 2 2 3-4m3-7h10m-10 10h10',
+  undo: 'm8 5-5 5 5 5m-5-5h11a5 5 0 0 1 0 10', redo: 'm16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10',
+  meta: 'M4 7h16M4 12h16M4 17h10',
+  image: 'M4 4h16v16H4zM4 16l5-5 5 5 2-2 4 4M15 8h.1',
+  codeBlock: 'M4 4h16v16H4zM4 8h16m-9 3-3 3 3 3m3-6 3 3-3 3',
+  table: 'M4 5h16v14H4zM4 10h16M4 14h16M10 10v9m5-9v9',
+  divider: 'M4 12h16M7 6h10M7 18h10',
+  video: 'M4 5h16v14H4zM10 9l5 3-5 3z',
+  formula: 'M16 4h-3c-2 0-3 2-3 4l-1 8c0 2-1 4-3 4H4m3-9h9m0 4 4 5m0-5-4 5',
+  equation: 'M4 5h16v14H4zM8 10h8m-8 4h8',
+  widget: 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z', plus: 'M12 5v14M5 12h14', down: 'm6 9 6 6 6-6', close: 'm6 6 12 12M18 6 6 18',
+};
+const formatGroups = [
+  [['bold', '加粗'], ['italic', '斜体'], ['strike', '删除线'], ['code', '行内代码'], ['link', '添加链接']],
+  [['quote', '引用'], ['bulletList', '无序列表'], ['orderedList', '有序列表'], ['taskList', '任务列表']],
+] as const;
+const inserts = [
+  [['codeBlock', '代码块'], ['table', '表格'], ['divider', '分隔线']],
+  [['video', '视频'], ['formula', '行内公式'], ['equation', '公式块']],
+] as const;
+---
+<form method="post" class="draft-form article-editor-form" data-article-editor>
+  {version && <input type="hidden" name="version" value={version} />}
+  <input type="hidden" name="slug" value={values.slug} />
+  <input type="hidden" name="summary" value={values.summary} />
+  <input type="hidden" name="tags" value={values.tags} />
+  <input type="hidden" name="cover" value={values.cover} />
+  <header class="workbench-heading">
+    <div>
+      <a href="/admin" class="text-link"><span aria-hidden="true">←</span> 返回写作后台</a>
+      <h1>{draftPath ? '编辑文章' : '新建文章'}</h1>
+    </div>
+    <div class="editor-actions">
+      <div class="ui-segmented" role="group" aria-label="编辑模式" data-modes hidden>
+        <button type="button" data-mode="visual" aria-pressed="true">所见即所得</button>
+        <button type="button" data-mode="source" aria-pressed="false">Markdown 源码</button>
+      </div>
+      {publicPath && <a class="text-link" href={publicPath}>查看公开文章 <span aria-hidden="true">↗</span></a>}
+      {draftPath && <a class="btn-secondary btn-sm" href={draftPath + '/preview'}>预览已保存草稿</a>}
+      <button class="btn-primary btn-sm" type="submit">保存并预览 <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+  <slot />
+  <div class="admin-card article-editor-card">
+    <div class="article-editor-top">
+      <input class="article-editor-title" name="title" value={values.title} required maxlength="200" aria-label="文章标题" placeholder="输入文章标题…" />
+      <div class="article-meta-bar">
+        <button type="button" class="btn-secondary btn-sm" aria-haspopup="dialog" data-meta-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons.meta} /></svg> 编辑文章信息</button>
+        <span class="admin-meta article-meta-summary" data-meta-summary>{[values.slug || '未设置文章路径', values.tags].filter(Boolean).join(' · ')}</span>
+      </div>
+    </div>
+    <div class="article-edit-controls" data-visual-controls hidden>
+      <div class="editor-toolbar" role="group" aria-label="正文格式">
+        <select class="tool-select" data-block-style aria-label="段落层级">
+          <option value="paragraph">正文</option>
+          <option value="h1">一级标题</option>
+          <option value="h2">二级标题</option>
+          <option value="h3">三级标题</option>
+        </select>
+        {formatGroups.map(group => <>
+          <span class="tool-sep" aria-hidden="true"></span>
+          <div class="tool-group">
+            {group.map(([action, accessible]) => <button type="button" class="tool-btn" data-command={action} aria-label={accessible} title={accessible} aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons[action]} /></svg></button>)}
+          </div>
+        </>)}
+        <span class="tool-sep" aria-hidden="true"></span>
+        <div class="tool-group">
+          <button type="button" class="tool-btn" data-command="image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons.image} /></svg> 插入图片</button>
+          <button type="button" class="tool-btn tool-accent" data-command="widget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons.widget} /></svg> 插入组件</button>
+          <details class="editor-more" data-more>
+            <summary class="tool-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons.plus} /></svg> 插入内容 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons.down} /></svg></summary>
+            <div class="editor-more-menu">
+              {inserts.map((group, index) => <>
+                {index > 0 && <span class="editor-menu-sep" aria-hidden="true"></span>}
+                {group.map(([action, label]) => <button type="button" class="tool-btn" data-command={action}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons[action]} /></svg> {label}</button>)}
+              </>)}
+            </div>
+          </details>
+        </div>
+        <div class="tool-group tool-end">
+          <button type="button" class="tool-btn" data-command="undo" aria-label="撤销" title="撤销"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons.undo} /></svg></button>
+          <button type="button" class="tool-btn" data-command="redo" aria-label="重做" title="重做"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons.redo} /></svg></button>
+        </div>
+      </div>
+      <div class="editor-actions editor-table-tools" role="group" aria-label="编辑表格" data-table-tools hidden>
+        {([['addRowAfter', '添加行'], ['addColumnAfter', '添加列'], ['deleteRow', '删除行'], ['deleteColumn', '删除列'], ['deleteTable', '删除表格']]).map(([action, label]) => <button type="button" class:list={["tool-btn", action === "deleteTable" && "tool-danger"]} data-command={action}>{label}</button>)}
+      </div>
+    </div>
+    <div class="article-editor-body">
+      <div class="editor-surface" data-visual hidden></div>
+      <textarea name="markdown" class="markdown-editor" aria-label="Markdown 正文" rows="16" required maxlength="100000" spellcheck="false" placeholder="开始写正文…">{values.markdown}</textarea>
+      <p class="form-error" role="alert" data-editor-error hidden></p>
+    </div>
+  </div>
+  <script is:inline type="application/json" data-available-widgets set:html={JSON.stringify(widgets.map(({ slug, title }) => ({ slug, title }))).replaceAll('<', '\\u003c')}></script>
+</form>
+<dialog class="editor-dialog" aria-labelledby="article-meta-title" data-meta-dialog>
+  <form class="draft-form editor-dialog-box" method="dialog" novalidate data-meta-form>
+    <header class="editor-dialog-head">
+      <h2 id="article-meta-title">文章信息</h2>
+      <button type="button" class="tool-btn dialog-close" data-meta-close aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons.close} /></svg></button>
+    </header>
+    <div class="editor-dialog-body">
+      <div class="editor-dialog-fields">
+        <label>文章路径<input data-meta-field="slug" value={values.slug} required readonly={Boolean(draftPath)} maxlength="180" pattern="[a-z0-9]+(\x2d[a-z0-9]+)*(/[a-z0-9]+(\x2d[a-z0-9]+)*)*" placeholder={draftPath ? undefined : 'example-post'} /></label>
+        <label>摘要<textarea data-meta-field="summary" rows="2" maxlength="500">{values.summary}</textarea></label>
+        <div class="form-pair">
+          <label>标签<input data-meta-field="tags" value={values.tags} placeholder="随笔, 旅行" /></label>
+          <label>封面地址<input data-meta-field="cover" value={values.cover} maxlength="2048" placeholder="https://… 或 /…" /></label>
+        </div>
+        <img class="editor-cover" alt="封面预览" data-cover-preview hidden />
+      </div>
+    </div>
+    <footer class="editor-dialog-actions">
+      <button type="submit" class="btn-primary btn-sm">完成</button>
+    </footer>
+  </form>
+</dialog>
+<dialog class="editor-dialog" aria-labelledby="editor-dialog-title" data-insert-panel>
+  <form class="draft-form editor-dialog-box" method="dialog" novalidate data-insert-form>
+    <header class="editor-dialog-head">
+      <h2 id="editor-dialog-title" data-insert-title></h2>
+      <button type="button" class="tool-btn dialog-close" data-cancel aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons.close} /></svg></button>
+    </header>
+    <div class="editor-dialog-body">
+      <div class="editor-dialog-fields" data-insert-fields></div>
+      <p class="form-error" data-insert-error role="alert" hidden></p>
+    </div>
+    <footer class="editor-dialog-actions">
+      <button type="button" class="btn-secondary btn-sm" data-cancel>取消</button>
+      <button type="submit" class="btn-primary btn-sm" data-apply>插入</button>
+    </footer>
+  </form>
+</dialog>
+<script>
+  import { initializeArticleEditor } from '../lib/admin/article-editor';
+  document.querySelectorAll<HTMLFormElement>('[data-article-editor]').forEach(initializeArticleEditor);
+</script>
