@@ -140,10 +140,23 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
   if (panel && trigger && rail && nav) {
     const root = document.documentElement;
     const background = Array.from(document.querySelectorAll<HTMLElement>('.post-heading, .article-cover-figure, .article-card, .comments-card, .preview-tools, .site-footer'));
+    const chrome = [siteNav, trigger].filter((el): el is HTMLElement => el instanceof HTMLElement);
     let originTimer = 0;
     let closeTimer = 0;
+    let settleTimer = 0;
     let closingReason: 'restore' | 'jump' | undefined;
     let pendingFocusHeading: HTMLElement | undefined;
+
+    function clearDragStyles(animate = false) {
+      const wasDragging = root.classList.contains('toc-sheet-dragging');
+      root.classList.remove('toc-sheet-dragging');
+      if (animate && wasDragging) void root.offsetHeight;
+      background.forEach(el => { el.style.transform = ''; });
+      chrome.forEach(el => {
+        el.style.transform = '';
+        el.style.opacity = '';
+      });
+    }
 
     function applyBackgroundScale() {
       if (reducedMotion.matches || wideToc.matches) return;
@@ -161,16 +174,23 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
       clearTimeout(originTimer);
       const clearOrigins = () => background.forEach(el => { el.style.transformOrigin = ''; });
       if (immediate) clearOrigins();
-      else originTimer = window.setTimeout(clearOrigins, 380);
+      else originTimer = window.setTimeout(clearOrigins, 440);
     }
 
     function clearClosing() {
       clearTimeout(closeTimer);
+      clearTimeout(settleTimer);
       closingReason = undefined;
+      clearDragStyles();
       if (panel) {
+        delete panel.dataset.opening;
         delete panel.dataset.closing;
+        delete panel.dataset.dragging;
+        delete panel.dataset.settling;
+        panel.style.transform = '';
         panel.style.removeProperty('--sheet-exit-from');
         panel.style.removeProperty('--sheet-backdrop-from');
+        panel.style.removeProperty('--sheet-backdrop-opacity');
       }
     }
 
@@ -181,18 +201,27 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
 
     function requestClose(reason: 'restore' | 'jump' = 'restore', immediate = false) {
       if (!panel?.open || (closingReason && !immediate)) return;
+      clearTimeout(settleTimer);
       const skipMotion = immediate || reducedMotion.matches || wideToc.matches;
+      clearDragStyles(!skipMotion);
       releaseBackgroundScale(skipMotion);
       if (skipMotion) {
         finishClose(closingReason ?? reason);
         return;
       }
-      // Reverse from the current frame if dismissal interrupts the opening motion.
-      panel.style.setProperty('--sheet-exit-from', getComputedStyle(panel).transform);
-      panel.style.setProperty('--sheet-backdrop-from', getComputedStyle(panel, '::backdrop').opacity);
+      // Reverse from the current frame if dismissal interrupts the opening motion or follows a drag.
+      const exitFrom = getComputedStyle(panel).transform;
+      const backdropFrom = panel.style.getPropertyValue('--sheet-backdrop-opacity') || getComputedStyle(panel, '::backdrop').opacity;
+      delete panel.dataset.opening;
+      delete panel.dataset.dragging;
+      delete panel.dataset.settling;
+      panel.style.transform = '';
+      panel.style.removeProperty('--sheet-backdrop-opacity');
+      panel.style.setProperty('--sheet-exit-from', exitFrom);
+      panel.style.setProperty('--sheet-backdrop-from', backdropFrom);
       closingReason = reason;
       panel.dataset.closing = '';
-      closeTimer = window.setTimeout(() => finishClose(reason), 320);
+      closeTimer = window.setTimeout(() => finishClose(reason), 440);
     }
 
     trigger.addEventListener('click', () => {
@@ -203,6 +232,7 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
       panel.returnValue = '';
       panel.appendChild(nav);
       nav.setAttribute('aria-labelledby', 'article-toc-title');
+      if (!reducedMotion.matches) panel.dataset.opening = '';
       panel.showModal();
       trigger.setAttribute('aria-expanded', 'true');
       const active = nav.querySelector('a[aria-current="location"]');
@@ -215,7 +245,10 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
       requestClose();
     });
     panel.addEventListener('animationend', event => {
-      if (closingReason && event.target === panel && event.animationName === 'sheet-down' && !event.pseudoElement) {
+      if (event.target !== panel || event.pseudoElement) return;
+      if (event.animationName === 'sheet-up') {
+        delete panel.dataset.opening;
+      } else if (closingReason && event.animationName === 'sheet-down') {
         finishClose(closingReason);
       }
     });
@@ -239,11 +272,98 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) requestClose();
     });
     panel.querySelectorAll<HTMLElement>('[data-toc-swipe]').forEach(handle => {
+      let activeId: number | null = null;
       let startY = 0;
-      handle.addEventListener('touchstart', event => { startY = event.touches[0].clientY; }, { passive: true });
-      handle.addEventListener('touchend', event => {
-        if (event.changedTouches[0].clientY - startY > 48) requestClose();
+      let lastY = 0;
+      let lastTime = 0;
+      let velocity = 0;
+      let currentDy = 0;
+      let panelHeight = 1;
+      let dragging = false;
+
+      const finishDrag = (event: PointerEvent, cancelled: boolean) => {
+        if (event.pointerId !== activeId) return;
+        activeId = null;
+        if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+        if (!dragging) return;
+        dragging = false;
+        const threshold = Math.min(120, panelHeight * 0.28);
+        const shouldClose = !cancelled && (currentDy > threshold || (currentDy > 24 && velocity > 0.45));
+        if (shouldClose) {
+          requestClose();
+          return;
+        }
+        if (reducedMotion.matches) {
+          clearDragStyles();
+          delete panel.dataset.dragging;
+          panel.style.transform = '';
+          panel.style.removeProperty('--sheet-backdrop-opacity');
+          return;
+        }
+        delete panel.dataset.dragging;
+        panel.dataset.settling = '';
+        root.classList.remove('toc-sheet-dragging');
+        void panel.offsetHeight;
+        clearDragStyles();
+        panel.style.transform = '';
+        panel.style.removeProperty('--sheet-backdrop-opacity');
+        clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => { delete panel.dataset.settling; }, 400);
+      };
+
+      handle.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || !panel.open || closingReason || wideToc.matches) return;
+        if (event.target instanceof Element && event.target.closest('button, a')) return;
+        activeId = event.pointerId;
+        startY = lastY = event.clientY;
+        lastTime = event.timeStamp;
+        velocity = 0;
+        currentDy = 0;
+        panelHeight = Math.max(panel.getBoundingClientRect().height, 1);
+        dragging = false;
+        handle.setPointerCapture(event.pointerId);
       });
+
+      handle.addEventListener('pointermove', event => {
+        if (event.pointerId !== activeId) return;
+        const rawDy = event.clientY - startY;
+        if (!dragging) {
+          if (Math.abs(rawDy) < 4) return;
+          dragging = true;
+          clearTimeout(settleTimer);
+          delete panel.dataset.opening;
+          delete panel.dataset.settling;
+          panel.dataset.dragging = '';
+          if (!reducedMotion.matches) root.classList.add('toc-sheet-dragging');
+        }
+        const dt = event.timeStamp - lastTime;
+        if (dt > 0) velocity = (event.clientY - lastY) / dt;
+        lastY = event.clientY;
+        lastTime = event.timeStamp;
+        currentDy = rawDy >= 0 ? rawDy : Math.max(-18, rawDy * 0.16);
+        panel.style.transform = `translateY(${currentDy}px)`;
+        const progress = Math.min(1, Math.max(0, currentDy / panelHeight));
+        panel.style.setProperty('--sheet-backdrop-opacity', String(1 - progress));
+        if (!reducedMotion.matches) {
+          const bgScale = 0.935 + (1 - 0.935) * progress;
+          background.forEach(el => { el.style.transform = `scale(${bgScale})`; });
+          const chromeScale = 0.92 + (1 - 0.92) * progress;
+          const chromeOpacity = 0.6 + (1 - 0.6) * progress;
+          chrome.forEach(el => {
+            el.style.transform = `scale(${chromeScale})`;
+            el.style.opacity = String(chromeOpacity);
+          });
+        }
+      });
+
+      handle.addEventListener('pointerup', event => finishDrag(event, false));
+      handle.addEventListener('pointercancel', event => finishDrag(event, true));
+    });
+    panel.addEventListener('transitionend', event => {
+      if (event.target === panel && event.propertyName === 'transform' && 'settling' in panel.dataset) {
+        clearTimeout(settleTimer);
+        delete panel.dataset.settling;
+      }
     });
     wideToc.addEventListener('change', () => {
       if (wideToc.matches) requestClose('jump', true);

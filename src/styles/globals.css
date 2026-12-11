@@ -424,13 +424,22 @@ img, video { display: block; max-width: 100%; height: auto; }
 .article-toc::backdrop { background: var(--sheet-backdrop); }
 .toc-sheet-grabber {
   flex: none;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0.55rem 0 0.25rem;
+}
+.toc-sheet-grabber::before {
+  content: '';
   width: 2.25rem;
   height: 0.25rem;
-  margin: 0.55rem auto 0.25rem;
   border-radius: var(--radius-pill);
   background: var(--separator-strong);
+  transition: background-color 150ms var(--ease-feedback);
 }
-.toc-sheet-grabber, .toc-sheet-head { touch-action: none; }
+.toc-sheet-grabber:hover::before, .article-toc[data-dragging] .toc-sheet-grabber::before { background: var(--label-3); }
+.toc-sheet-grabber, .toc-sheet-head { touch-action: none; user-select: none; cursor: grab; }
+.article-toc[data-dragging] :is(.toc-sheet-grabber, .toc-sheet-head) { cursor: grabbing; }
 .toc-sheet-head {
   flex: none;
   display: flex;
@@ -792,22 +801,36 @@ img, video { display: block; max-width: 100%; height: auto; }
   :is(.toc-trigger, .toc-close) { transition: transform 120ms var(--ease-feedback), background-color 150ms var(--ease-feedback); }
   :is(.toc-trigger, .toc-close):active { transform: scale(0.975); }
   @media (width < 1220px) {
-    .article-toc[open] { animation: sheet-up 0.34s var(--ease-structure) both; }
-    .article-toc[open]::backdrop { animation: sheet-fade 0.24s var(--ease-structure) both; }
+    .article-toc[open][data-opening] { animation: sheet-up 0.48s var(--ease-structure) both; }
+    .article-toc[open][data-opening]::backdrop { animation: sheet-fade 0.38s var(--ease-structure) both; }
+    .article-toc[open][data-dragging] { animation: none; transition: none; }
+    .article-toc[open][data-dragging]::backdrop { animation: none; transition: none; opacity: var(--sheet-backdrop-opacity, 1); }
+    .article-toc[open][data-settling] { animation: none; transition: transform 0.36s var(--ease-structure); }
+    .article-toc[open][data-settling]::backdrop { animation: none; transition: opacity 0.32s var(--ease-structure); opacity: 1; }
     .article-toc[open][data-closing] {
       pointer-events: none;
-      animation: sheet-down 0.24s var(--ease-structure) forwards;
+      animation: sheet-down 0.36s var(--ease-structure) forwards;
     }
-    .article-toc[open][data-closing]::backdrop { animation: sheet-fade-out 0.22s var(--ease-structure) forwards; }
+    .article-toc[open][data-closing]::backdrop { animation: sheet-fade-out 0.32s var(--ease-structure) forwards; }
     :is(.post-heading, .article-cover-figure, .article-card, .comments-card, .preview-tools, .site-footer) {
-      transition: transform 0.34s var(--ease-structure), background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure);
+      transition: transform 0.38s var(--ease-structure), background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure);
     }
     .site-nav, .toc-trigger {
-      transition: transform 0.32s var(--ease-structure), opacity 0.24s var(--ease-structure), background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure);
+      transition: transform 0.38s var(--ease-structure), opacity 0.32s var(--ease-structure), background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure);
       transform-origin: center bottom;
     }
-    html.toc-sheet-open :is(.post-heading, .article-cover-figure, .article-card, .comments-card, .preview-tools, .site-footer) { transform: scale(0.972); }
-    html.toc-sheet-open :is(.site-nav, .toc-trigger) { transform: scale(0.96); opacity: 0.72; }
+    html.toc-sheet-dragging :is(.post-heading, .article-cover-figure, .article-card, .comments-card, .preview-tools, .site-footer, .site-nav, .toc-trigger) {
+      transition: none;
+    }
+    html.toc-sheet-open :is(.post-heading, .article-cover-figure, .article-card, .comments-card, .preview-tools, .site-footer) {
+      transform: scale(0.935);
+      transition-duration: 0.48s, 0.32s, 0.32s;
+    }
+    html.toc-sheet-open :is(.site-nav, .toc-trigger) {
+      transform: scale(0.92);
+      opacity: 0.6;
+      transition-duration: 0.48s, 0.38s, 0.32s, 0.32s;
+    }
   }
   @media (900px <= width < 1220px) {
     .site-nav { transform-origin: center top; }
