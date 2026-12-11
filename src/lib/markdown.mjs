@@ -176,3 +176,15 @@ export async function renderMarkdown(markdown) {
   const html = segments.map(segment => segment.type === 'html' ? segment.html : '').join('');
   return { html, headings, segments };
 }
+
+/** @typedef {{slug: string, caption: string | null, exportName: string | null, props: Record<string, string>}} WidgetRef */
+
+/** @param {string} markdown @returns {Promise<WidgetRef[]>} */
+export async function extractWidgetRefs(markdown) {
+  const { segments } = await renderMarkdown(markdown);
+  return segments.flatMap(segment => {
+    if (segment.type !== 'widget') return [];
+    const { export: exportName, ...props } = segment.props;
+    return [{ slug: segment.name, caption: segment.caption, exportName: exportName || null, props }];
+  });
+}

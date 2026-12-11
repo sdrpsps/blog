@@ -1,17 +1,47 @@
 openapi: 3.1.0
 info:
-  title: Sunny's Space Draft API
-  version: 1.0.0
-  description: Submit Markdown written by the site owner. The owner reviews and publishes it in the browser.
+  title: Sunny's Space Agent API
+  version: 1.1.0
+  description: Read published articles, drafts, and React source. Article edits are saved as drafts. Widget updates take effect immediately wherever the widget is used.
 servers:
   - url: https://bytespark.me
 security:
   - AgentToken: []
 paths:
   /api/v1/drafts:
+    get:
+      operationId: listArticles
+      summary: List articles with metadata from their current drafts
+      parameters:
+        - in: query
+          name: status
+          description: Published includes all articles with a live revision. Draft includes unpublished articles and articles with pending changes. Unpublished includes articles with no live revision.
+          schema: { type: string, enum: [all, published, draft, unpublished], default: all }
+        - in: query
+          name: tag
+          description: Exact match against the current draft's tags.
+          schema: { type: string }
+        - $ref: '#/components/parameters/Search'
+        - in: query
+          name: limit
+          description: Page size clamped to 1–200.
+          schema: { type: integer, default: 50 }
+        - in: query
+          name: offset
+          description: Number of matching articles to skip. Negative values are treated as 0.
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Matching articles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArticleList' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
     post:
       operationId: createDraft
-      summary: Submit a draft
+      summary: Save a new draft
       parameters:
         - in: header
           name: Idempotency-Key
@@ -27,12 +57,11 @@ paths:
             Location:
               schema: { type: string }
             ETag:
-              $ref: '#/components/headers/DraftETag'
+              $ref: '#/components/headers/ArticleETag'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Draft' }
-        '200':
-          $ref: '#/components/responses/Draft'
+        '200': { $ref: '#/components/responses/Article' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
@@ -47,26 +76,127 @@ paths:
         schema: { type: string }
     get:
       operationId: getDraft
-      summary: Read an Agent-owned draft and its publication status
+      summary: Read an article revision by ID
+      parameters:
+        - $ref: '#/components/parameters/View'
+        - $ref: '#/components/parameters/Include'
       responses:
-        '200': { $ref: '#/components/responses/Draft' }
+        '200': { $ref: '#/components/responses/Article' }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '500': { $ref: '#/components/responses/Error' }
     patch:
       operationId: updateDraft
-      summary: Replace an Agent-owned draft
-      description: Supply the full draft. The slug is fixed. Any active public version stays visible until the owner publishes this revision.
+      summary: Save a new draft revision for an existing article
+      description: Supply the full draft with its existing slug. The owner can review and publish the revision in the writing dashboard.
       parameters:
-        - in: header
-          name: If-Match
-          required: true
-          description: The quoted ETag of the current draft.
-          schema: { type: string }
+        - $ref: '#/components/parameters/IfMatch'
       requestBody:
         $ref: '#/components/requestBodies/Draft'
       responses:
-        '200': { $ref: '#/components/responses/Draft' }
+        '200': { $ref: '#/components/responses/Article' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '428': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/v1/articles/{slug}:
+    get:
+      operationId: getArticle
+      summary: Read Markdown and optionally the referenced React source by article slug
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          description: Full article slug, which can have multiple slash-delimited segments.
+          schema: { $ref: '#/components/schemas/ArticleSlug' }
+        - $ref: '#/components/parameters/View'
+        - $ref: '#/components/parameters/Include'
+      responses:
+        '200': { $ref: '#/components/responses/Article' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/v1/widgets:
+    get:
+      operationId: listWidgets
+      summary: List React components by slug or title
+      parameters:
+        - $ref: '#/components/parameters/Search'
+      responses:
+        '200':
+          description: Matching components
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/WidgetSummary' }
+        '401': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createWidget
+      summary: Save a new React component
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WidgetInput'
+                - required: [slug]
+      responses:
+        '201':
+          description: Component created
+          headers:
+            Location:
+              schema: { type: string }
+            ETag:
+              $ref: '#/components/headers/WidgetETag'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Widget' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /api/v1/widgets/{slug}:
+    parameters:
+      - in: path
+        name: slug
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,48}$' }
+    get:
+      operationId: getWidget
+      summary: Read React source and find articles that use it
+      responses:
+        '200': { $ref: '#/components/responses/Widget' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: replaceWidget
+      summary: Replace React source immediately in all articles that use it
+      description: Supply the full component. Omit slug or match the path. Omitted CSS is replaced with an empty string.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WidgetInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Widget' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -80,9 +210,33 @@ components:
     AgentToken:
       type: http
       scheme: bearer
+  parameters:
+    Search:
+      in: query
+      name: q
+      description: Case-insensitive text search.
+      schema: { type: string }
+    View:
+      in: query
+      name: view
+      schema: { type: string, enum: [draft, published], default: draft }
+    Include:
+      in: query
+      name: include
+      description: Include TSX and CSS for each distinct referenced component.
+      schema: { type: string, enum: [widgets] }
+    IfMatch:
+      in: header
+      name: If-Match
+      required: true
+      description: Quoted ETag of the current draft or component.
+      schema: { type: string }
   headers:
-    DraftETag:
-      description: Quoted revision identifier. Pass this value as If-Match on update.
+    ArticleETag:
+      description: Quoted identifier of the returned revision. Use the current draft ETag when editing.
+      schema: { type: string }
+    WidgetETag:
+      description: Quoted ETag of the widget source. Pass it as If-Match when editing.
       schema: { type: string }
   requestBodies:
     Draft:
@@ -91,14 +245,22 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/DraftInput' }
   responses:
-    Draft:
-      description: Current draft and publication status
+    Article:
+      description: Article revision and current publication status
       headers:
         ETag:
-          $ref: '#/components/headers/DraftETag'
+          $ref: '#/components/headers/ArticleETag'
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Draft' }
+    Widget:
+      description: Current component source and article references
+      headers:
+        ETag:
+          $ref: '#/components/headers/WidgetETag'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Widget' }
     Error:
       description: The status code identifies the problem.
       content:
@@ -109,12 +271,16 @@ components:
             properties:
               error: { type: string }
   schemas:
+    ArticleSlug:
+      type: string
+      maxLength: 180
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$'
     DraftInput:
       type: object
       additionalProperties: false
       required: [slug, title, markdown]
       properties:
-        slug: { type: string, maxLength: 180, pattern: '^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$' }
+        slug: { $ref: '#/components/schemas/ArticleSlug' }
         title: { type: string, minLength: 1, maxLength: 200 }
         markdown: { type: string, minLength: 1, maxLength: 100000 }
         summary: { type: [string, 'null'], maxLength: 500 }
@@ -122,24 +288,108 @@ components:
           type: array
           maxItems: 12
           items: { type: string, minLength: 1, maxLength: 40 }
-        cover:
-          type: [string, 'null']
-          maxLength: 2048
-          description: HTTPS URL or site-root path.
-    Draft:
+        cover: { type: [string, 'null'], maxLength: 2048, description: HTTPS URL or site-root path. }
+    ArticleList:
       type: object
-      required: [id, slug, title, markdown, summary, tags, cover, version, status, hasPublishedVersion, updatedAt]
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ArticleSummary' }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    ArticleSummary:
+      type: object
+      required: [id, slug, owner, title, summary, tags, version, publishedVersion, status, hasPublishedVersion, publishedAt, updatedAt]
       properties:
         id: { type: string }
         slug: { type: string }
+        owner: { type: string }
         title: { type: string }
-        markdown: { type: string }
         summary: { type: [string, 'null'] }
         tags:
           type: array
           items: { type: string }
-        cover: { type: [string, 'null'] }
         version: { type: string }
-        status: { type: string, enum: [draft, published] }
+        publishedVersion: { type: [string, 'null'] }
+        status:
+          type: string
+          enum: [draft, published]
+          description: Whether the current draft is the live revision.
         hasPublishedVersion: { type: boolean }
+        publishedAt: { type: [string, 'null'], format: date-time }
         updatedAt: { type: string, format: date-time }
+    Draft:
+      allOf:
+        - $ref: '#/components/schemas/ArticleSummary'
+        - type: object
+          required: [markdown, cover, draftVersion, widgetRefs, missingWidgets]
+          properties:
+            markdown: { type: string }
+            cover: { type: [string, 'null'] }
+            draftVersion: { type: string }
+            view: { type: string, enum: [draft, published] }
+            publicUpdatedAt: { type: [string, 'null'], format: date-time }
+            widgetRefs:
+              type: array
+              items: { $ref: '#/components/schemas/WidgetRef' }
+            missingWidgets:
+              type: array
+              items: { type: string }
+            widgets:
+              type: array
+              items: { $ref: '#/components/schemas/Widget' }
+    WidgetRef:
+      type: object
+      required: [slug, caption, exportName, props]
+      properties:
+        slug: { type: string }
+        caption: { type: [string, 'null'] }
+        exportName: { type: [string, 'null'] }
+        props:
+          type: object
+          additionalProperties: { type: string }
+    WidgetInput:
+      type: object
+      additionalProperties: false
+      required: [title, code]
+      properties:
+        slug: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,48}$', not: { const: new } }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        code: { type: string, minLength: 1, maxLength: 100000, description: Single-file React TSX. }
+        css: { type: string, maxLength: 50000, default: '' }
+    WidgetSummary:
+      type: object
+      required: [slug, title, updatedBy, createdAt, updatedAt]
+      properties:
+        slug: { type: string }
+        title: { type: string }
+        updatedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Widget:
+      allOf:
+        - $ref: '#/components/schemas/WidgetSummary'
+        - type: object
+          required: [code, css, etag, exports]
+          properties:
+            code: { type: string }
+            css: { type: string }
+            etag: { type: string, description: Unquoted ETag value. }
+            exports:
+              type: array
+              items: { type: string }
+            usedBy:
+              type: array
+              items: { $ref: '#/components/schemas/WidgetUsage' }
+    WidgetUsage:
+      type: object
+      required: [id, slug, title, hasPublishedVersion, inDraft, inPublished]
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        title: { type: string }
+        hasPublishedVersion: { type: boolean }
+        inDraft: { type: boolean }
+        inPublished: { type: boolean }

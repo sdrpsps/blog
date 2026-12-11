@@ -22,9 +22,39 @@ pnpm dev --host 127.0.0.1
 
 ## 接入 Agent
 
-将 [OpenAPI 文档](public/openapi.yaml)导入 Agent 客户端。Agent 把站主提供的 Markdown 提交到 `POST /api/v1/drafts`，并为每篇稿件选择一个稳定的 `Idempotency-Key`。客户端重试同一稿件时使用相同键和正文。更新时提交完整稿件，并在 `If-Match` 中传入最近收到的 ETag。
+在写作后台打开「管理令牌」（`/admin/tokens`），输入 Agent 标识并生成 Bearer Token。原文只在创建时显示一次。现有令牌同样可以接入两套入口，能读全站的公开版本、未发布稿件和组件源码，也能修改站主写的草稿。请只把令牌交给你信任的 Agent。吊销会立即停止该令牌后续访问，已保存的内容保留。
 
-在写作后台打开「管理令牌」（`/admin/tokens`），输入 Agent 标识并生成令牌。原文只在创建时显示一次，复制到 Agent 客户端作为 Bearer Token；D1 保存 SHA-256 摘要和短前缀。吊销后令牌立即失效，不影响已有稿件。轮换时用同一个标识生成新令牌，先更新客户端，再吊销旧令牌，即可保留稿件归属且不中断使用。
+### MCP
+
+使用 Streamable HTTP 连接 `https://bytespark.me/mcp`，并通过客户端的密钥配置设置 `Authorization` 请求头。以下示例适用于使用 `mcpServers` 配置和自定义请求头的客户端，`<Agent 令牌>` 替换为实际令牌。
+
+```json
+{
+  "mcpServers": {
+    "bytespark-blog": {
+      "type": "http",
+      "url": "https://bytespark.me/mcp",
+      "headers": { "Authorization": "Bearer <Agent 令牌>" }
+    }
+  }
+}
+```
+
+用 `list_articles` 找到笔记，再用 `get_article` 读取。设置 `view: "published"` 读取线上版本，省略则读最新草稿。设置 `includeWidgets: true` 会同时返回引用组件的 TSX、CSS 和调用参数。审阅原文后，可使用 `update_draft` 按 `draftVersion` 保存修订，再到 `/admin` 预览和发布。
+
+用 `create_widget` 保存新演示，用 `update_widget` 按 `get_widget` 返回的 `etag` 更新现有演示。组件共用单一版本，更新会立即反映在所有引用它的公开文章里。用 `usedBy` 核对影响范围。组件输入会经过服务端 TSX 静态编译校验。
+
+### REST
+
+将 [OpenAPI 文档](public/openapi.yaml)导入 Agent 客户端，并设置 `Authorization: Bearer <Agent 令牌>`。常用操作如下。
+
+| 操作 | 请求 |
+| --- | --- |
+| 查找笔记 | `GET /api/v1/drafts`，支持 `status`、`tag`、`q`、`limit`、`offset` |
+| 读取笔记和组件 | `GET /api/v1/articles/{slug}?view=published&include=widgets`，也可用 `GET /api/v1/drafts/{id}` |
+| 新建草稿 | `POST /api/v1/drafts`，同一次提交重试要复用原 `Idempotency-Key` 和正文 |
+| 保存文章修订 | `PATCH /api/v1/drafts/{id}`，提交完整稿件并在 `If-Match` 传入最新草稿的 ETag |
+| 管理组件源码 | `GET` 或 `POST /api/v1/widgets`，`GET` 或 `PUT /api/v1/widgets/{slug}`，更新时在 `If-Match` 传入最新组件的 ETag |
 
 ```sh
 curl http://127.0.0.1:4321/api/v1/drafts \

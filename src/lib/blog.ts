@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, exists, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, isNotNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createDb, posts, publicationEvents, revisions, type PublicationAction } from '../db/index.ts';
+import { extractWidgetRefs } from './markdown.mjs';
 
 export const slugSchema = z.string().max(180).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/);
 export const draftSchema = z.object({
@@ -58,10 +59,85 @@ export function listDrafts(d1: D1Database) {
 }
 
 export async function getDraft(d1: D1Database, id: string, owner?: string) {
-  const draft = await createDb(d1).select({ ...draftSummaryFields, ...contentFields, slug: posts.slug })
+  const draft = await createDb(d1).select({
+    ...draftSummaryFields, ...contentFields, slug: posts.slug, publishedAt: posts.firstPublishedAt,
+  })
     .from(posts).innerJoin(revisions, eq(revisions.id, posts.draftVersion))
     .where(and(eq(posts.id, id), owner ? eq(posts.owner, owner) : undefined)).limit(1).get();
   return draft ?? null;
+}
+
+export const articleStatuses = ['all', 'published', 'draft', 'unpublished'] as const;
+export const articleViews = ['draft', 'published'] as const;
+export type ArticleView = typeof articleViews[number];
+export type ArticleLookup = { id: string; slug?: never } | { id?: never; slug: string };
+export type ArticleFilter = {
+  status?: typeof articleStatuses[number];
+  tag?: string;
+  query?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export async function listArticles(d1: D1Database, filter: ArticleFilter = {}) {
+  const articles = await createDb(d1).select({
+    ...draftSummaryFields, slug: posts.slug, summary: revisions.summary, tags: revisions.tags,
+    cover: revisions.cover, publishedAt: posts.firstPublishedAt, publicUpdatedAt: posts.publicUpdatedAt,
+    updatedAt: sql<string>`COALESCE(${posts.updatedAt}, ${revisions.createdAt})`,
+  }).from(posts).innerJoin(revisions, eq(revisions.id, posts.draftVersion))
+    .orderBy(desc(posts.updatedAt), asc(posts.slug)).all();
+  const query = filter.query?.trim().toLowerCase();
+  const matches = articles.filter(article => {
+    if (filter.status === 'published' && !article.publicVersion) return false;
+    if (filter.status === 'unpublished' && article.publicVersion) return false;
+    if (filter.status === 'draft' && article.publicVersion === article.version) return false;
+    if (filter.tag && !article.tags.includes(filter.tag)) return false;
+    return !query || [article.title, article.slug, article.summary ?? '', ...article.tags]
+      .some(value => value.toLowerCase().includes(query));
+  });
+  const limit = Math.min(200, Math.max(1, filter.limit ?? 50));
+  const offset = Math.max(0, filter.offset ?? 0);
+  return { items: matches.slice(offset, offset + limit), total: matches.length, limit, offset };
+}
+
+export async function getArticle(d1: D1Database, lookup: ArticleLookup, view: ArticleView = 'draft') {
+  const row = await createDb(d1).select({
+    ...contentFields, id: posts.id, slug: posts.slug, owner: posts.owner,
+    draftVersion: posts.draftVersion, publishedVersion: posts.publicVersion,
+    publishedAt: posts.firstPublishedAt, publicUpdatedAt: posts.publicUpdatedAt,
+  }).from(posts).innerJoin(revisions, eq(revisions.id, view === 'published' ? posts.publicVersion : posts.draftVersion))
+    .where(lookup.id !== undefined ? eq(posts.id, lookup.id) : eq(posts.slug, lookup.slug)).get();
+  if (!row) return null;
+  const { createdAt, ...content } = row;
+  return {
+    ...content, view, draftVersion: content.draftVersion!, updatedAt: createdAt,
+    status: content.publishedVersion === content.draftVersion ? 'published' as const : 'draft' as const,
+    hasPublishedVersion: content.publishedVersion !== null,
+  };
+}
+
+export async function findArticlesUsingWidget(d1: D1Database, widgetSlug: string) {
+  const rows = await createDb(d1).select({
+    id: posts.id, slug: posts.slug, draftVersion: posts.draftVersion, publicVersion: posts.publicVersion,
+    version: revisions.id, title: revisions.title, markdown: revisions.markdown,
+  }).from(posts).innerJoin(revisions, and(eq(revisions.postId, posts.id),
+    or(eq(revisions.id, posts.draftVersion), eq(revisions.id, posts.publicVersion))))
+    .orderBy(asc(posts.slug)).all();
+  const usages = new Map<string, {
+    id: string; slug: string; title: string; hasPublishedVersion: boolean; inDraft: boolean; inPublished: boolean;
+  }>();
+  for (const row of rows) {
+    const prior = usages.get(row.id);
+    const inDraft = row.version === row.draftVersion;
+    const references = (await extractWidgetRefs(row.markdown)).some(ref => ref.slug === widgetSlug);
+    usages.set(row.id, {
+      id: row.id, slug: row.slug, title: inDraft ? row.title : prior?.title ?? row.title,
+      hasPublishedVersion: row.publicVersion !== null,
+      inDraft: Boolean(prior?.inDraft || (references && inDraft)),
+      inPublished: Boolean(prior?.inPublished || (references && row.version === row.publicVersion)),
+    });
+  }
+  return [...usages.values()].filter(row => row.inDraft || row.inPublished);
 }
 
 export async function sha256(value: string) {
@@ -70,9 +146,9 @@ export async function sha256(value: string) {
 }
 
 export class BlogError extends Error {
-  readonly status: 404 | 409;
+  readonly status: 400 | 404 | 409;
 
-  constructor(status: 404 | 409, message: string) {
+  constructor(status: 400 | 404 | 409, message: string) {
     super(message);
     this.status = status;
   }
