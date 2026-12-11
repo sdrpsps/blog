@@ -1,7 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { config } from '../lib/config';
-export const prerender = true;
 const { author } = config;
 const links = [
   { href: `mailto:${author.email}`, label: '发送邮件' },

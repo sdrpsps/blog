@@ -13,7 +13,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         const login = `/auth/login?returnTo=${encodeURIComponent(pathname + context.url.search)}`;
         return new Response(null, { status: 302, headers: { ...headers, Location: login } });
       }
-      return new Response('需要站主登录。', { status: 403, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
+      return new Response('需要登录。', { status: 403, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
     }
     context.locals.owner = owner;
     const response = await next();
@@ -37,10 +37,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return new Response(null, { status: 302, headers: { Location: '/posts', 'Cache-Control': 'no-store' } });
   }
 
+  const isPublicPage = pathname === '/' || /^\/(posts|archive|about)(\/|$)/.test(pathname);
+  if (!context.isPrerendered && isPublicPage) {
+    context.locals.owner = await ownerFor(context);
+  }
+
   const response = await next();
-  if (pathname === '/' || /^\/(posts|archive)(\/|$)/.test(pathname) || /^\/(rss\.xml|sitemap(?:-index|-0)?\.xml)$/.test(pathname)) {
+  if (isPublicPage || /^\/(rss\.xml|sitemap(?:-index|-0)?\.xml)$/.test(pathname)) {
     const dynamic = new Response(response.body, response);
-    dynamic.headers.set('Cache-Control', 'no-store');
+    dynamic.headers.set('Cache-Control', context.locals.owner ? 'private, no-store' : 'no-store');
     return dynamic;
   }
   return response;
