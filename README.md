@@ -24,7 +24,7 @@ pnpm dev --host 127.0.0.1
 
 将 [OpenAPI 文档](public/openapi.yaml)导入 Agent 客户端。Agent 把站主提供的 Markdown 提交到 `POST /api/v1/drafts`，并为每篇稿件选择一个稳定的 `Idempotency-Key`。客户端重试同一稿件时使用相同键和正文。更新时提交完整稿件，并在 `If-Match` 中传入最近收到的 ETag。
 
-将至少 32 字符的随机令牌交给 Agent，将令牌 SHA-256 十六进制摘要保存在 Worker 的 `BLOG_AGENT_TOKENS` secret 中。值是由 Agent 标识映射到摘要的 JSON 对象，例如 `{"writing-agent":"<64 字符 SHA-256 摘要>"}`。轮换令牌时保留标识。可以拷贝 `.dev.vars.example` 为 `.dev.vars` 配置同样的本地绑定。
+在写作后台打开「管理令牌」（`/admin/tokens`），输入 Agent 标识并生成令牌。原文只在创建时显示一次，复制到 Agent 客户端作为 Bearer Token；D1 保存 SHA-256 摘要和短前缀。吊销后令牌立即失效，不影响已有稿件。轮换时用同一个标识生成新令牌，先更新客户端，再吊销旧令牌，即可保留稿件归属且不中断使用。
 
 ```sh
 curl http://127.0.0.1:4321/api/v1/drafts \
@@ -55,7 +55,7 @@ curl http://127.0.0.1:4321/api/v1/drafts \
 ## Cloudflare 发布
 
 1. 为预发布和生产分别创建 D1 数据库，用各自的 ID 配置 `wrangler.jsonc` 的 `DB` 绑定。首次预发布使用独立 Worker 和测试域名，在该部署的配置中填写对应路由。
-2. 在 Pocket ID 的 **Administration → Clients** 中为两个环境分别创建 **Confidential** 客户端，回调地址填各自的 `https://<博客域名>/auth/callback`。为 Worker 设置 `OIDC_ISSUER`（Pocket ID 的 Discovery URL 去掉末尾的 `/.well-known/openid-configuration`）、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`、`OIDC_OWNER_EMAIL`（站主在 Pocket ID 中的已验证邮箱）、`AUTH_SECRET`（至少 32 字符的随机串，用于签名登录 Cookie）和 `BLOG_AGENT_TOKENS`（仅启用 Agent 投稿时需要）。可用 `pnpm exec wrangler secret put <名称>` 或仪表板配置。站主登录时需授权邮箱，Pocket ID 签发的 ID Token 必须包含 `email_verified: true`。
+2. 在 Pocket ID 的 **Administration → Clients** 中为两个环境分别创建 **Confidential** 客户端，回调地址填各自的 `https://<博客域名>/auth/callback`。为 Worker 设置 `OIDC_ISSUER`（Pocket ID 的 Discovery URL 去掉末尾的 `/.well-known/openid-configuration`）、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`、`OIDC_OWNER_EMAIL`（站主在 Pocket ID 中的已验证邮箱）和 `AUTH_SECRET`（至少 32 字符的随机串，用于签名登录 Cookie）。可用 `pnpm exec wrangler secret put <名称>` 或仪表板配置。站主登录时需授权邮箱，Pocket ID 签发的 ID Token 必须包含 `email_verified: true`。
 3. 在 Cloudflare Workers Builds 中，构建命令填 `pnpm build`，生产部署命令填 `pnpm deploy`。部署会自动应用尚未执行的 D1 迁移，成功后才部署 Worker；构建令牌需具备 `D1: Edit` 权限。手动部署也按这个顺序运行。若需为新库恢复现有内容，用 `pnpm exec wrangler d1 execute DB --remote --file <私有备份.sql>` 手动导入，不要提交备份。
 4. 在预发布核对文章数量、旧链接、RSS、手机布局，以及从 Agent 草稿到站主发布的完整流程。生产域名使用的配置保留原 `bytespark.me` 路由。切换前保留旧 Worker 版本和 D1 备份。
 

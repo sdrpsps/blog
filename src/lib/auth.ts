@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import type { AstroCookies } from 'astro';
 import { base64url, createRemoteJWKSet, jwtVerify, SignJWT, type JWTPayload } from 'jose';
-import { sha256 } from './blog';
+import { authenticateAgentToken } from './agent-tokens';
 
 type AuthContext = { url: URL; cookies: AstroCookies };
 type Provider = { issuer: string; authorization_endpoint: string; token_endpoint: string; jwks_uri: string };
@@ -118,20 +118,8 @@ export function logout(cookies: AstroCookies) {
   cookies.delete(SESSION_COOKIE, cookieOptions);
 }
 
-export async function agentFor(request: Request) {
+export async function agentFor(request: Request, d1: D1Database = env.DB) {
   const match = request.headers.get('Authorization')?.match(/^Bearer ([\w-]{32,160})$/i);
-  if (!match || !env.BLOG_AGENT_TOKENS) return;
-  const hash = await sha256(match[1]);
-  try {
-    const agents: unknown = JSON.parse(env.BLOG_AGENT_TOKENS);
-    if (!agents || typeof agents !== 'object') return;
-    for (const [id, value] of Object.entries(agents)) {
-      if (!/^[a-z0-9][a-z0-9-]{0,49}$/.test(id) || typeof value !== 'string' || !/^[a-f\d]{64}$/.test(value)) continue;
-      let difference = 0;
-      for (let i = 0; i < hash.length; i++) difference |= hash.charCodeAt(i) ^ value.charCodeAt(i);
-      if (difference === 0) return `agent:${id}`;
-    }
-  } catch {
-    // Malformed secret configuration fails closed.
-  }
+  if (!match) return;
+  return authenticateAgentToken(d1, match[1]);
 }

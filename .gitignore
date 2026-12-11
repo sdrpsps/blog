@@ -29,7 +29,6 @@ yarn-error.log*
 # wrangler/cloudflare files
 .wrangler/
 .dev.vars*
-!.dev.vars.example
 .env*
 !.env.example
 

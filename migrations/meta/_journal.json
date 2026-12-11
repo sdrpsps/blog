@@ -8,6 +8,13 @@
       "when": 1796982106984,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796984080837,
+      "tag": "0001_agent_tokens",
+      "breakpoints": true
     }
   ]
 }

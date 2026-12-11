@@ -4,7 +4,6 @@
 declare namespace Cloudflare {
   interface Env {
     DB: D1Database;
-    BLOG_AGENT_TOKENS?: string;
     OIDC_ISSUER?: string;
     OIDC_CLIENT_ID?: string;
     OIDC_CLIENT_SECRET?: string;

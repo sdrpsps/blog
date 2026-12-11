@@ -10,6 +10,7 @@ const drafts = await listDrafts(env.DB);
       <h1>写作后台</h1>
       <div class="admin-heading">
         <a class="btn-secondary" href="/admin/widgets">管理交互组件</a>
+        <a class="btn-secondary" href="/admin/tokens">管理令牌</a>
         <a class="btn-primary" href="/admin/new">新建文章 <span aria-hidden="true">＋</span></a>
         {Astro.locals.owner !== 'local-owner' && <form method="post" action="/auth/logout"><button class="btn-secondary" type="submit">退出登录</button></form>}
       </div>

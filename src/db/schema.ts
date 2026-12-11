@@ -58,3 +58,14 @@ export const widgets = sqliteTable('widgets', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 }, t => [index('idx_widgets_updated').on(desc(t.updatedAt), t.slug)]);
+
+
+export const agentTokens = sqliteTable('agent_tokens', {
+  id: text('id').primaryKey(),
+  agentId: text('agent_id').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  tokenPrefix: text('token_prefix').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: text('created_at').notNull(),
+  lastUsedAt: text('last_used_at'),
+}, t => [index('idx_agent_tokens_created').on(desc(t.createdAt), t.id)]);

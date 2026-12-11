@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { renderMarkdown } from '../src/lib/markdown.mjs';
+import { authenticateAgentToken, createAgentToken, createAgentTokenSchema, listAgentTokens, revokeAgentToken } from '../src/lib/agent-tokens.ts';
 import { compileWidgetModule, executeWidgetModule, resolveWidgetExport } from '../src/lib/widget-compiler.ts';
 import { PreviewParts, separateCompositePreview } from '../src/lib/widget-preview-parts.ts';
 import { deleteWidget, getWidget, getWidgetsBySlugs, listWidgets, saveWidget, serializeWidget, widgetSchema } from '../src/lib/widgets.ts';
@@ -47,6 +49,41 @@ function createDb(sqlFiles = migrations) {
     },
   };
 }
+
+test('agent tokens authenticate, record last use, support rotation, and revoke immediately', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-05-01T00:00:00Z') });
+  const db = createDb();
+  const agentId = 'writing-agent';
+  assert.deepEqual(createAgentTokenSchema.parse({ agentId: ` ${agentId} ` }), { agentId });
+  for (const invalid of ['', '-agent', 'Writing-Agent', 'writing_agent', 'x'.repeat(51)]) {
+    assert.equal(createAgentTokenSchema.safeParse({ agentId: invalid }).success, false);
+  }
+  assert.equal(createAgentTokenSchema.safeParse({ agentId, token: 'not allowed' }).success, false);
+  const first = await createAgentToken(db, { agentId }, 'owner');
+  t.mock.timers.tick(1000);
+  const second = await createAgentToken(db, { agentId }, 'owner');
+  assert.notEqual(first.token, second.token);
+  for (const { id, token, tokenPrefix } of [first, second]) {
+    assert.match(token, /^bsp_[\w-]{43}$/);
+    assert.equal(tokenPrefix, token.slice(0, 10));
+    const row = db.sqlite.prepare('SELECT * FROM agent_tokens WHERE id = ?').get(id);
+    assert.equal(row.token_hash, createHash('sha256').update(token).digest('hex'));
+    assert.ok(!Object.values(row).includes(token));
+    assert.equal(row.created_by, 'owner');
+  }
+  assert.deepEqual(await listAgentTokens(db), [second, first].map(({ id, agentId, tokenPrefix, createdAt }) => ({
+    id, agentId, tokenPrefix, createdAt, lastUsedAt: null,
+  })));
+  assert.equal(await authenticateAgentToken(db, 'short'), undefined);
+  assert.equal(await authenticateAgentToken(db, 'x'.repeat(43)), undefined);
+  t.mock.timers.tick(1000);
+  assert.equal(await authenticateAgentToken(db, first.token), 'agent:writing-agent');
+  assert.equal((await listAgentTokens(db)).find(row => row.id === first.id).lastUsedAt, new Date().toISOString());
+  await revokeAgentToken(db, first.id);
+  assert.equal(await authenticateAgentToken(db, first.token), undefined);
+  assert.equal(await authenticateAgentToken(db, second.token), 'agent:writing-agent');
+  assert.deepEqual((await listAgentTokens(db)).map(row => row.id), [second.id]);
+});
 
 test('the shared renderer keeps video and code, and drops unsafe HTML', async () => {
   const markdown = [

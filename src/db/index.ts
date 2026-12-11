@@ -5,4 +5,4 @@ export function createDb(d1: D1Database) {
   return drizzle(d1, { schema });
 }
 
-export { posts, revisions, publicationEvents, widgets, type PublicationAction } from './schema.ts';
+export { posts, revisions, publicationEvents, widgets, agentTokens, type PublicationAction } from './schema.ts';
