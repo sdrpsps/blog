@@ -55,8 +55,8 @@ curl http://127.0.0.1:4321/api/v1/drafts \
 ## Cloudflare 发布
 
 1. 为预发布和生产分别创建 D1 数据库，用各自的 ID 配置 `wrangler.jsonc` 的 `DB` 绑定。首次预发布使用独立 Worker 和测试域名，在该部署的配置中填写对应路由。
-2. 在 Pocket ID 的 **Administration → Clients** 中为两个环境分别创建 **Confidential** 客户端，回调地址填各自的 `https://<博客域名>/auth/callback`。为 Worker 设置 `OIDC_ISSUER`（Pocket ID 的 Discovery URL 去掉末尾的 `/.well-known/openid-configuration`）、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`、`OIDC_OWNER_EMAIL`（站主在 Pocket ID 中的已验证邮箱）、`AUTH_SECRET`（至少 32 字符的随机串，用于签名登录 Cookie）和 `BLOG_AGENT_TOKENS`。可用 `pnpm exec wrangler secret put <名称>` 或仪表板配置。站主登录时需授权邮箱，Pocket ID 签发的 ID Token 必须包含 `email_verified: true`。
-3. 在对应部署配置下运行 `pnpm exec wrangler d1 migrations apply DB --remote`。若需为新库恢复现有内容，用 `pnpm exec wrangler d1 execute DB --remote --file <私有备份.sql>` 导入；不要提交备份。确认数据库和登录配置后，运行 `pnpm deploy` 部署 Worker。
+2. 在 Pocket ID 的 **Administration → Clients** 中为两个环境分别创建 **Confidential** 客户端，回调地址填各自的 `https://<博客域名>/auth/callback`。为 Worker 设置 `OIDC_ISSUER`（Pocket ID 的 Discovery URL 去掉末尾的 `/.well-known/openid-configuration`）、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`、`OIDC_OWNER_EMAIL`（站主在 Pocket ID 中的已验证邮箱）、`AUTH_SECRET`（至少 32 字符的随机串，用于签名登录 Cookie）和 `BLOG_AGENT_TOKENS`（仅启用 Agent 投稿时需要）。可用 `pnpm exec wrangler secret put <名称>` 或仪表板配置。站主登录时需授权邮箱，Pocket ID 签发的 ID Token 必须包含 `email_verified: true`。
+3. 在 Cloudflare Workers Builds 中，构建命令填 `pnpm build`，生产部署命令填 `pnpm deploy`。部署会自动应用尚未执行的 D1 迁移，成功后才部署 Worker；构建令牌需具备 `D1: Edit` 权限。手动部署也按这个顺序运行。若需为新库恢复现有内容，用 `pnpm exec wrangler d1 execute DB --remote --file <私有备份.sql>` 手动导入，不要提交备份。
 4. 在预发布核对文章数量、旧链接、RSS、手机布局，以及从 Agent 草稿到站主发布的完整流程。生产域名使用的配置保留原 `bytespark.me` 路由。切换前保留旧 Worker 版本和 D1 备份。
 
 `pnpm check` 检查 Astro 类型，`pnpm test` 验证初始库上的 Markdown 渲染、幂等重试、版本冲突、发布记录和恢复。
