@@ -1,4 +1,5 @@
 User-agent: *
 Disallow: /admin
 Disallow: /api/
+Disallow: /auth
 Sitemap: https://bytespark.me/sitemap.xml

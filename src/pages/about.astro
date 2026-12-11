@@ -1,6 +1,13 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { config } from '../lib/config';
+import { buildBreadcrumbJsonLd, buildProfilePageJsonLd } from '../lib/seo';
+
+const site = Astro.site ?? Astro.url.origin;
+const jsonLd = [
+  buildProfilePageJsonLd(site),
+  buildBreadcrumbJsonLd(site, [{ name: '首页', path: '/' }, { name: '关于', path: '/about' }]),
+];
 const { author } = config;
 const links = [
   { href: `mailto:${author.email}`, label: '发送邮件' },
@@ -8,7 +15,7 @@ const links = [
   { href: '/rss.xml', label: '订阅 RSS' },
 ];
 ---
-<Layout title="关于" canonical="/about">
+<Layout title="关于" description={author.about} canonical="/about" jsonLd={jsonLd}>
   <main id="main" class="shell inner about-page">
     <header class="page-heading"><h1>关于</h1></header>
     <section class="profile-card" aria-labelledby="author-name">

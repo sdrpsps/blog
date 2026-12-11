@@ -1,5 +1,6 @@
 ---
 import { config } from '../lib/config';
+import { DEFAULT_OG_IMAGE, SITE_LOCALE, resolveAbsoluteUrl, serializeJsonLd, type ArticleSeo, type JsonLdNode } from '../lib/seo';
 import '../styles/globals.css';
 
 interface Props {
@@ -7,11 +8,20 @@ interface Props {
   description?: string;
   image?: string | null;
   canonical?: string;
+  type?: 'website' | 'article';
+  article?: ArticleSeo;
+  jsonLd?: JsonLdNode | readonly JsonLdNode[];
   privatePage?: boolean;
   editorPage?: boolean;
   showProgress?: boolean;
 }
-const { title, description = config.metadata.description, image, canonical, privatePage = false, editorPage = false, showProgress = false } = Astro.props;
+const { title, description = config.metadata.description, image, canonical, type = 'website', article, jsonLd,
+  privatePage = false, editorPage = false, showProgress = false } = Astro.props;
+const siteBase = Astro.site ?? Astro.url.origin;
+const canonicalUrl = canonical ? resolveAbsoluteUrl(canonical, siteBase) : undefined;
+const ogImageUrl = resolveAbsoluteUrl(image || DEFAULT_OG_IMAGE, siteBase);
+const twitterCard = image ? 'summary_large_image' : 'summary';
+const ldList = !privatePage && jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 const name = config.metadata.title;
 const fullTitle = title ? `${title} · ${name}` : name;
 const nav = [
@@ -33,12 +43,29 @@ const current = (href: string) => path === href ? 'page' : href !== '/' && path.
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
-    <meta property="og:title" content={fullTitle} />
-    <meta property="og:description" content={description} />
-    {image && <meta property="og:image" content={new URL(image, Astro.site).href} />}
-    {canonical && <link rel="canonical" href={new URL(canonical, Astro.site).href} />}
+    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
     {privatePage && <meta name="robots" content="noindex, nofollow" />}
-    <link rel="icon" type="image/png" href="/avatar.jpg" />
+    {!privatePage && <>
+      <meta property="og:type" content={type} />
+      <meta property="og:site_name" content={name} />
+      <meta property="og:locale" content={SITE_LOCALE} />
+      <meta property="og:title" content={fullTitle} />
+      <meta property="og:description" content={description} />
+      {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
+      <meta property="og:image" content={ogImageUrl} />
+      {type === 'article' && article && <>
+        <meta property="article:published_time" content={article.publishedAt} />
+        {article.modifiedAt && <meta property="article:modified_time" content={article.modifiedAt} />}
+        <meta property="article:author" content={config.author.name} />
+        {article.tags?.map(tag => <meta property="article:tag" content={tag} />)}
+      </>}
+      <meta name="twitter:card" content={twitterCard} />
+      <meta name="twitter:title" content={fullTitle} />
+      <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={ogImageUrl} />
+    </>}
+    {ldList.map(item => <script is:inline type="application/ld+json" set:html={serializeJsonLd(item)} />)}
+    <link rel="icon" type="image/jpeg" href="/avatar.jpg" />
     <link rel="alternate" type="application/rss+xml" title={name} href="/rss.xml" />
     <title>{fullTitle}</title>
   </head>

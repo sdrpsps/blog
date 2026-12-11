@@ -3,15 +3,28 @@ import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ArticleBody from '../../components/ArticleBody.astro';
 import NotFound from '../../components/NotFound.astro';
-import { decodeRouteParam, formatDay, getPublic, postPath } from '../../lib/blog';
+import { decodeRouteParam, extractExcerpt, formatDay, getPublic, postPath } from '../../lib/blog';
 import { config } from '../../lib/config';
+import { buildBlogPostingJsonLd, buildBreadcrumbJsonLd } from '../../lib/seo';
+
+const site = Astro.site ?? Astro.url.origin;
 const slug = decodeRouteParam(Astro.params.slug);
 const post = await getPublic(env.DB, slug);
 if (!post) Astro.response.status = 404;
 const tags = post?.tags ?? [];
+const postUrlPath = post ? postPath(post.slug) : '';
+const description = (post && (post.summary || extractExcerpt(post.markdown, 150))) || config.metadata.description;
+const article = post ? { publishedAt: post.publishedAt, modifiedAt: post.publicUpdatedAt, tags } : undefined;
+const jsonLd = post && article ? [
+  buildBlogPostingJsonLd(site, { ...article, title: post.title, description, path: postUrlPath, cover: post.cover }),
+  buildBreadcrumbJsonLd(site, [
+    { name: '首页', path: '/' }, { name: '文章', path: '/posts' }, { name: post.title, path: postUrlPath },
+  ]),
+] : undefined;
 const { repo, repoId, categoryId } = config.giscus;
 ---
-{post ? <Layout title={post.title} description={post.summary ?? undefined} image={post.cover} canonical={postPath(post.slug)} showProgress>
+{post ? <Layout title={post.title} description={description} image={post.cover} canonical={postUrlPath}
+  type="article" article={article} jsonLd={jsonLd} showProgress>
   <main id="main" class="reading-page inner">
     <article>
       <header class="post-heading">

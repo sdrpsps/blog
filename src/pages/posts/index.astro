@@ -3,12 +3,18 @@ import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ArticleListItem from '../../components/ArticleListItem.astro';
 import { listPublic } from '../../lib/blog';
+import { buildBreadcrumbJsonLd } from '../../lib/seo';
+
+const site = Astro.site ?? Astro.url.origin;
 const all = await listPublic(env.DB);
 const tag = Astro.url.searchParams.get('tag');
 const tags = [...new Set(all.flatMap(post => post.tags))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
 const posts = tag ? all.filter(post => post.tags.includes(tag)) : all;
+const pageTitle = tag ? `${tag} · 文章` : '文章';
+const description = tag ? `标签「${tag}」下的文章，共 ${posts.length} 篇。` : `全部公开文章列表，共 ${all.length} 篇，记录日常、技术与思考。`;
+const breadcrumb = buildBreadcrumbJsonLd(site, [{ name: '首页', path: '/' }, { name: '文章', path: '/posts' }]);
 ---
-<Layout title="文章" canonical="/posts">
+<Layout title={pageTitle} description={description} canonical="/posts" jsonLd={breadcrumb}>
   <main id="main" class="shell inner">
     <header class="page-heading">
       <h1>文章</h1>

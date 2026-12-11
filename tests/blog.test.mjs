@@ -6,6 +6,7 @@ import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { renderMarkdown } from '../src/lib/markdown.mjs';
+import { buildBlogPostingJsonLd, buildBreadcrumbJsonLd, buildProfilePageJsonLd, buildWebsiteJsonLd, resolveAbsoluteUrl, serializeJsonLd } from '../src/lib/seo.ts';
 import { authenticateAgentToken, createAgentToken, createAgentTokenSchema, listAgentTokens, revokeAgentToken } from '../src/lib/agent-tokens.ts';
 import { compileWidgetModule, executeWidgetModule, resolveWidgetExport } from '../src/lib/widget-compiler.ts';
 import { PreviewParts, separateCompositePreview } from '../src/lib/widget-preview-parts.ts';
@@ -164,6 +165,50 @@ test('the home excerpt keeps opening prose without media or Markdown syntax', ()
   assert.equal(extractExcerpt(markdown, 8), '今天去了海边。…');
   assert.equal(extractExcerpt('🙂🙂🙂', 2), '🙂…');
   assert.equal(extractExcerpt('~~~js\nconst x = 1;'), '');
+});
+
+test('SEO structured data resolves URLs, describes public pages, and stays safe in HTML', () => {
+  const site = new URL('https://bytespark.me');
+  const cover = 'https://images.example.com/cover.jpg';
+  const authorUrl = 'https://bytespark.me/about';
+  const postUrl = 'https://bytespark.me/posts/example';
+  assert.equal(resolveAbsoluteUrl('/about', site), authorUrl);
+  assert.equal(resolveAbsoluteUrl(cover, site), cover);
+
+  const website = buildWebsiteJsonLd(site);
+  assert.equal(website['@context'], 'https://schema.org');
+  assert.equal(website['@type'], 'WebSite');
+  assert.equal(website.inLanguage, 'zh-CN');
+  assert.equal(website.url, 'https://bytespark.me/');
+  assert.equal(website.author.url, authorUrl);
+
+  const profile = buildProfilePageJsonLd(site);
+  assert.equal(profile['@type'], 'ProfilePage');
+  assert.equal(profile.inLanguage, 'zh-CN');
+  assert.equal(profile.url, authorUrl);
+  assert.equal(profile.mainEntity['@type'], 'Person');
+  assert.equal(profile.mainEntity.name, website.author.name);
+
+  const post = { title: '例子 </script>', description: '文章摘要', path: '/posts/example', publishedAt: '2026-05-01T08:00:00+08:00' };
+  const article = buildBlogPostingJsonLd(site, post);
+  assert.equal(article['@type'], 'BlogPosting');
+  assert.equal(article.headline, post.title);
+  assert.deepEqual(article.mainEntityOfPage, { '@type': 'WebPage', '@id': postUrl });
+  assert.equal(article.datePublished, '2026-05-01T00:00:00.000Z');
+  assert.equal(article.dateModified, article.datePublished);
+  assert.equal(article.image, 'https://bytespark.me/avatar.jpg');
+  assert.ok(!Object.hasOwn(article, 'keywords'));
+  const updated = buildBlogPostingJsonLd(site, { ...post, cover, modifiedAt: '2026-05-02T00:00:00Z', tags: ['旅行', '随笔'] });
+  assert.equal(updated.image, cover);
+  assert.equal(updated.dateModified, '2026-05-02T00:00:00.000Z');
+  assert.equal(updated.keywords, '旅行, 随笔');
+
+  const breadcrumb = buildBreadcrumbJsonLd(site, [{ name: '首页', path: '/' }, { name: post.title, path: post.path }]);
+  assert.equal(breadcrumb['@type'], 'BreadcrumbList');
+  assert.deepEqual(breadcrumb.itemListElement.map(({ position, item }) => [position, item]), [[1, 'https://bytespark.me/'], [2, postUrl]]);
+  const serialized = serializeJsonLd([article, breadcrumb]);
+  assert.doesNotMatch(serialized, /[<>]/);
+  assert.deepEqual(JSON.parse(serialized), [article, breadcrumb]);
 });
 
 test('publication requires the reviewed draft and leaves the live version intact through edits', async t => {

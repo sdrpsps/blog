@@ -2,6 +2,10 @@
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { formatDay, listPublic, postPath, type PublicPost } from '../lib/blog';
+import { buildBreadcrumbJsonLd } from '../lib/seo';
+
+const site = Astro.site ?? Astro.url.origin;
+const breadcrumb = buildBreadcrumbJsonLd(site, [{ name: '首页', path: '/' }, { name: '归档', path: '/archive' }]);
 const posts = await listPublic(env.DB);
 const years = new Map<string, PublicPost[]>();
 for (const post of posts) {
@@ -10,7 +14,7 @@ for (const post of posts) {
   years.get(year)!.push(post);
 }
 ---
-<Layout title="归档" canonical="/archive">
+<Layout title="归档" description={`按年份归档的全部文章，共 ${posts.length} 篇。`} canonical="/archive" jsonLd={breadcrumb}>
   <main id="main" class="shell inner">
     <header class="page-heading"><h1>归档</h1></header>
     {posts.length === 0 && <p class="empty">还没有公开文章。</p>}

@@ -4,6 +4,9 @@ import Layout from '../layouts/Layout.astro';
 import ArticleListItem from '../components/ArticleListItem.astro';
 import { extractExcerpt, formatDay, getPublic, listPublic, postPath } from '../lib/blog';
 import { config } from '../lib/config';
+import { buildWebsiteJsonLd } from '../lib/seo';
+
+const site = Astro.site ?? Astro.url.origin;
 
 const posts = await listPublic(env.DB);
 const [latest, ...rest] = posts;
@@ -13,7 +16,7 @@ const latestTags = latest?.tags ?? [];
 const photoPosts = posts.filter(post => post.cover).slice(0, 4);
 const recentPosts = rest.slice(0, 6);
 ---
-<Layout canonical="/">
+<Layout canonical="/" jsonLd={buildWebsiteJsonLd(site)}>
   <main id="main" class="shell">
     <section class="masthead" aria-labelledby="home-title">
       <div class="masthead-intro">

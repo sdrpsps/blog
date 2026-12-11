@@ -3,8 +3,11 @@ import { env } from 'cloudflare:workers';
 import { listPublic, postPath } from '../lib/blog';
 
 export const GET: APIRoute = async ({ site }) => {
-  const entries = ['/', '/posts', '/archive', '/about'].map(path => ({ path, modified: '' }));
-  for (const post of await listPublic(env.DB)) {
+  const posts = await listPublic(env.DB);
+  const latestModified = posts.reduce((max, post) => post.publicUpdatedAt > max ? post.publicUpdatedAt : max, '');
+  const entries = ['/', '/posts', '/archive'].map(path => ({ path, modified: latestModified }));
+  entries.push({ path: '/about', modified: '' });
+  for (const post of posts) {
     entries.push({ path: postPath(post.slug), modified: post.publicUpdatedAt });
   }
   const rows = entries.map(({ path, modified }) => {
