@@ -127,3 +127,15 @@
 - **零客户端 JS (Zero-JS by Default)**：首页、文章列表、归档、关于页保持 100% 静态 HTML；交互动效优先使用原生 CSS（`:hover`、`:active`、`scroll-timeline`、`view-timeline`）。
 - **局部水合 (Partial Hydration)**：仅复杂交互组件（如 `MDXMusicCard` 音乐卡片）使用 React 并声明 `client:visible`。
 - **交付前校验 (`web-build.md › Verify`)**：每次调整配色或新增组件后，需使用 `.agents/skills/apple-design/scripts/contrast.mjs` 验证新增颜色组合达到 `4.5:1`，并在深浅双色模式及 `< 900px` / `>= 900px` 双宽度下检查无布局溢出或控制台报错。
+
+---
+
+## 7. 新增 Markdown 标签或 Agent 能力时的同步清单
+
+每当在 `src/lib/markdown.mjs` 新增/修改自定义标签（如 `[!details]`、`[!video]`、`[!widget]`），或在 `src/lib/agent-service.ts` / `src/lib/mcp.ts` / `src/pages/api/v1/` 调整对外能力时，**必须同步更新以下面向外部 Agent 的描述文件**，避免线上 Agent 不知道新能力：
+
+1. `public/skills/learning-notes.md`：更新「原生 SSR 标签速查」或组件/投稿规范（公开访问地址 `/skills/learning-notes.md`）。
+2. `src/lib/mcp.ts`：同步更新 `widgetGuideText`（`blog://guide/widgets`）、`writingGuideText`（`blog://guide/writing`）及 `initialize.instructions`。
+3. `public/openapi.yaml`：同步更新 `DraftInput.properties.markdown.description` 以及变更的 Schema/接口定义。
+4. `README.md`：补充简明用法说明。
+5. `tests/blog.test.mjs` & `tests/agent-api.test.mjs`：为新标签/接口补齐单测，并更新文档同步防漂移校验，运行 `pnpm test` 与 `pnpm check` 通过后再交付。

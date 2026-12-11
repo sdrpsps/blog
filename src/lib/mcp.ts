@@ -8,18 +8,46 @@ import { widgetSchema, widgetSlug } from './widgets.ts';
 
 export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
 
-const guide = {
+const widgetGuide = {
   uri: 'blog://guide/widgets',
-  name: 'React 交互组件编写指南',
+  name: 'React 交互组件与原生语法指南',
   mimeType: 'text/markdown',
 };
-const guideText = `# React 交互组件
+const widgetGuideText = `# 原生 Markdown 扩展语法与 React 交互组件
 
+## 优先使用原生 SSR 语法（零客户端 JS）
+- 折叠拓展块：使用以 \`> [!details: 标题]\` 开头的引用块（空一行后写正文），服务端直接渲染为原生 \`<details>\`。纯静态折叠内容不要新建 React 组件。
+- 独立视频：\`[!video: 视频说明](<https://example.com/clip.mp4>)\`，单独成段。
+- 同时支持 GFM 表格、代码高亮、KaTeX 数学公式（\`$...$\` / \`$$...$$\`）与带题注图片。
+
+## 何时编写或复用 React 交互组件
+- 仅在需要动态推演、状态步进或交互对比时使用 \`[!widget]\`。动笔前先调用 \`list_widgets\` 查看已有组件及 \`exports\` 导出列表。
 - 提交单文件 TSX 和可选的独立 CSS。可导入 \`react\`，包括 Hooks。运行器会忽略 CSS 导入，请把样式放在 \`css\` 字段。其他模块不可用。
 - 提供默认或命名函数组件导出。用 \`[!widget](example)\` 引用默认导出，或用 \`[!widget: 观察结果](example?export=Demo&value=3)\` 引用命名导出。引用须单独成段，查询参数会以字符串传入。
-- 组件在隔离 iframe 内运行。CSS 可使用 \`--bg-grouped\`、\`--bg-cell\`、\`--bg-elevated\`、\`--label\`、\`--label-2\`、\`--label-3\`、\`--accent\`、\`--accent-fill\`、\`--accent-on-fill\`、\`--accent-text\` 和 \`--separator\`。保留键盘焦点样式和至少 44 × 44 px 的触控区，兼顾浅色、深色与减少动态效果偏好。
+- 组件在隔离 iframe 内运行。CSS 可使用 \`--bg-grouped\`、\`--bg-cell\`、\`--bg-elevated\`、\`--label\`、\`--label-2\`、\`--label-3\`、\`--accent\`、\`--accent-fill\`、\`--accent-on-fill\`、\`--accent-text\`、\`--separator\` 和 \`--separator-strong\`。保留键盘焦点样式和至少 44 × 44 px 的触控区，兼顾浅色、深色与减少动态效果偏好。
 - 修改现有组件前先读取 \`usedBy\` 和 \`etag\`。更新会立即影响所有引用，公开组件的源码可由读者查看。
 `;
+
+const writingGuide = {
+  uri: 'blog://guide/writing',
+  name: '学习笔记写作指南',
+  mimeType: 'text/markdown',
+};
+const writingGuideText = `# Sunny's Space · 学习笔记写作原则
+
+公开完整版见 https://bytespark.me/skills/learning-notes.md
+
+- 面向「半年后完全忘记细节的自己」写作，目标是重读文章并操作组件即可恢复理解。
+- 直接进入问题，不写为了「去 AI 味」强加的元开场白。
+- 采用「提出直觉设想 → 分析为何行不通 → 引出解决方案」的叙事节奏，先讲为什么需要，再讲是什么和怎么工作。
+- 严守单篇知识边界，不硬塞后续主题；保留真实踩坑误区并放进对应节点拆解；明确标注教学简化规则与生产实现的区别。
+- 静态折叠说明使用原生 \`> [!details: 标题]\`；需要动态步进演示时再编写单一职责、上下文自包含的 React 组件。
+`;
+
+const resources = [
+  { meta: widgetGuide, text: widgetGuideText },
+  { meta: writingGuide, text: writingGuideText },
+];
 
 const lookup = { id: z.string().min(1).max(180).optional(), slug: slugSchema.optional() };
 const exactlyOne = ({ id, slug }: { id?: string; slug?: string }) => Boolean(id) !== Boolean(slug);
@@ -114,7 +142,7 @@ export async function handleMcpMessage(db: D1Database, actor: string, payload: u
           protocolVersion: MCP_PROTOCOL_VERSIONS.find(version => version === requested) ?? MCP_PROTOCOL_VERSIONS[0],
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           serverInfo: { name: 'bytespark-blog', version: '1.0.0' },
-          instructions: '可读全站的公开版本和草稿。文章改动保存到待发布的草稿，站主在后台发布。组件更新立即生效。组件使用单文件 React TSX 和独立 CSS，正文用 [!widget](slug) 单独成段引用。主题 CSS 变量和组件约定见 blog://guide/widgets。',
+          instructions: '可读全站的公开版本和草稿。文章改动保存到待发布的草稿，站主在后台发布。正文支持原生折叠块（> [!details: 标题]）、视频（[!video: 说明](<https://...>)）、表格、代码高亮和数学公式；静态内容优先用原生语法。需要动态交互时先调用 list_widgets 查看已有组件与 exports 导出列表，再决定复用或编写单文件 React TSX（[!widget](slug)）。写作原则见 blog://guide/writing，组件与原生语法约定见 blog://guide/widgets。',
         });
       }
       case 'ping': return reply({});
@@ -130,10 +158,11 @@ export async function handleMcpMessage(db: D1Database, actor: string, payload: u
           return reply({ isError: true, content: [{ type: 'text', text: `${error.status} ${error.message}` }] });
         }
       }
-      case 'resources/list': return reply({ resources: [guide] });
+      case 'resources/list': return reply({ resources: resources.map(item => item.meta) });
       case 'resources/read': {
-        if (params?.uri !== guide.uri) return rpcError(id, -32602, 'Unknown resource');
-        return reply({ contents: [{ uri: guide.uri, mimeType: guide.mimeType, text: guideText }] });
+        const found = resources.find(item => item.meta.uri === params?.uri);
+        if (!found) return rpcError(id, -32602, 'Unknown resource');
+        return reply({ contents: [{ uri: found.meta.uri, mimeType: found.meta.mimeType, text: found.text }] });
       }
       default: return rpcError(id, -32601, 'Method not found');
     }

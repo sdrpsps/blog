@@ -482,7 +482,7 @@ img, video { display: block; max-width: 100%; height: auto; }
 .prose { max-width: 68ch; min-width: 0; margin-inline: auto; }
 .prose > :first-child { margin-top: 0; }
 .prose > :last-child, .prose blockquote > :last-child { margin-bottom: 0; }
-.prose :is(figure, ul, ol, blockquote, pre) { margin: 0 0 1.5rem; }
+.prose :is(figure, ul, ol, blockquote, details, pre) { margin: 0 0 1.5rem; }
 .prose :is(h1, h2, h3, h4, h5, h6) { margin: 2em 0 0.65em; font-family: var(--serif); line-height: 1.35; }
 .prose :is(ul, ol) { padding-inline-start: 1.5rem; }
 .prose ul { list-style: disc; }
@@ -499,6 +499,15 @@ img, video { display: block; max-width: 100%; height: auto; }
 .prose a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 0.2em; }
 .prose :is(blockquote, pre) { padding: 0.875rem 1rem; border: 1px solid var(--separator); border-radius: var(--radius-md); background: var(--bg-elevated); }
 .prose blockquote { border-inline-start: 3px solid var(--accent); color: var(--label-2); }
+.prose .prose-details { border: 1px solid var(--separator-strong); border-radius: var(--radius-md); background: var(--bg-elevated); overflow: hidden; }
+.prose .prose-details summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; padding: 0.75rem 1rem; font-weight: 600; color: var(--label); list-style: none; }
+.prose .prose-details summary::-webkit-details-marker { display: none; }
+.prose .prose-details summary::after { content: '展开'; flex-shrink: 0; font-size: 0.8125rem; font-weight: 600; color: var(--accent-text); }
+.prose .prose-details[open] summary::after { content: '收起'; }
+.prose .prose-details summary:hover { background: var(--fill-hover); }
+.prose .prose-details-body { padding: 0.25rem 1rem 1rem; border-top: 1px solid var(--separator); color: var(--label-2); font-size: 0.9375rem; }
+.prose .prose-details-body > :first-child { margin-top: 0.75rem; }
+.prose .prose-details-body > :last-child { margin-bottom: 0; }
 .prose :is(img, video) { margin-inline: auto; max-height: 46rem; border-radius: var(--radius-sm); }
 .prose img { object-fit: contain; }
 .prose :is(.prose-figure, .media) figcaption { margin: 0.5rem 0 0; color: var(--label-3); font-size: 0.875rem; line-height: 1.55; text-align: center; }

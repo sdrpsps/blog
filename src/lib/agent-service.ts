@@ -70,7 +70,13 @@ export async function updateAgentDraft(
 export async function listAgentWidgets(db: D1Database, query?: string) {
   const widgets = await listWidgetsDetailed(db);
   const search = query?.trim().toLowerCase();
-  return search ? widgets.filter(({ slug, title }) => slug.includes(search) || title.toLowerCase().includes(search)) : widgets;
+  const matched = search
+    ? widgets.filter(({ slug, title }) => slug.includes(search) || title.toLowerCase().includes(search))
+    : widgets;
+  return matched.map(({ code, ...summary }) => ({
+    ...summary,
+    exports: describeWidgetCode(code),
+  }));
 }
 
 export async function getAgentWidget(db: D1Database, slug: string) {

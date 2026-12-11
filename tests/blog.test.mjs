@@ -101,6 +101,29 @@ test('the shared renderer keeps video and code, and drops unsafe HTML', async ()
   assert.deepEqual(headings.map(heading => heading.id), ['小标题', '小标题-1']);
 });
 
+test('details callout blockquotes render native SSR details elements safely', async () => {
+  const markdown = '> [!details: 拓展知识]\n>\n> 第一段内容。\n>\n> <script>alert(1)</script>\n';
+  const { html } = await renderMarkdown(markdown);
+  assert.match(html, /<details class="prose-details"><summary>拓展知识<\/summary>/);
+  assert.match(html, /<div class="prose-details-body">\s*<p>第一段内容。<\/p>/);
+  assert.doesNotMatch(html, /<script|\[!details:/);
+});
+
+test('custom Markdown tags stay documented across all agent-facing guides', async () => {
+  const files = [
+    'public/skills/learning-notes.md',
+    'public/openapi.yaml',
+    'src/lib/mcp.ts',
+    'README.md',
+  ];
+  const docs = await Promise.all(files.map(async file => ({ file, text: await readFile(file, 'utf8') })));
+  for (const tag of ['[!details:', '[!video:', '[!widget']) {
+    for (const { file, text } of docs) {
+      assert.ok(text.includes(tag), `${file} is missing documentation for ${tag}`);
+    }
+  }
+});
+
 test('widget references split standalone Markdown paragraphs without changing heading IDs', async () => {
   const markdown = [
     '## 小标题', '训练前', '[!widget](bpe-training)', '训练后',

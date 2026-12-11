@@ -128,6 +128,39 @@ export async function renderMarkdown(markdown) {
         }
       }
     }
+    if (node.tagName === 'blockquote') {
+      const firstIndex = node.children.findIndex(child => child.type === 'element');
+      const first = firstIndex >= 0 ? node.children[firstIndex] : null;
+      if (first?.tagName === 'p') {
+        const whole = nodeText(first).trim();
+        const exact = /^\[!details:\s*([^\]]+)\]$/.exec(whole);
+        if (exact && first.children.length === 1 && first.children[0].type === 'text') {
+          const rest = node.children.filter((_, i) => i !== firstIndex);
+          node.tagName = 'details';
+          node.properties.className = ['prose-details'];
+          node.children = [
+            element('summary', {}, [text(exact[1].trim())]),
+            element('div', { className: ['prose-details-body'] }, rest),
+          ];
+          return;
+        }
+        const firstChild = first.children[0];
+        if (firstChild?.type === 'text') {
+          const lead = /^\[!details:\s*([^\]]+)\][ \t]*\r?\n/.exec(firstChild.value);
+          if (lead) {
+            firstChild.value = firstChild.value.slice(lead[0].length);
+            const rest = node.children.slice(firstIndex);
+            node.tagName = 'details';
+            node.properties.className = ['prose-details'];
+            node.children = [
+              element('summary', {}, [text(lead[1].trim())]),
+              element('div', { className: ['prose-details-body'] }, rest),
+            ];
+            return;
+          }
+        }
+      }
+    }
     if (node.tagName === 'p' && parent && index !== undefined) {
       const blocks = splitCaptionedImages(node.children);
       if (blocks) {

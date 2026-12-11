@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Sunny's Space Agent API
   version: 1.1.0
-  description: Read published articles, drafts, and React source. Article edits are saved as drafts. Widget updates take effect immediately wherever the widget is used.
+  description: Read published articles, drafts, and React source. Article edits are saved as drafts. Widget updates take effect immediately wherever the widget is used. Writing & widget guide: https://bytespark.me/skills/learning-notes.md
 servers:
   - url: https://bytespark.me
 security:
@@ -282,7 +282,17 @@ components:
       properties:
         slug: { $ref: '#/components/schemas/ArticleSlug' }
         title: { type: string, minLength: 1, maxLength: 200 }
-        markdown: { type: string, minLength: 1, maxLength: 100000 }
+        markdown:
+          type: string
+          minLength: 1
+          maxLength: 100000
+          description: >-
+            GFM Markdown with KaTeX math ($...$ / $$...$$), highlighted code blocks,
+            native SSR collapsible callouts (`> [!details: 标题]` followed by a blank line and body),
+            standalone videos (`[!video: caption](<https://...>)`), and interactive widgets
+            (`[!widget: caption](slug?export=Name)`). Prefer native tags over React widgets for static content.
+            Call GET /api/v1/widgets to discover existing widgets and their exports.
+            Full writing guide: https://bytespark.me/skills/learning-notes.md
         summary: { type: [string, 'null'], maxLength: 500 }
         tags:
           type: array
@@ -361,10 +371,14 @@ components:
         css: { type: string, maxLength: 50000, default: '' }
     WidgetSummary:
       type: object
-      required: [slug, title, updatedBy, createdAt, updatedAt]
+      required: [slug, title, exports, updatedBy, createdAt, updatedAt]
       properties:
         slug: { type: string }
         title: { type: string }
+        exports:
+          type: array
+          description: Available default or named React component exports for `?export=<name>`.
+          items: { type: string }
         updatedBy: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }

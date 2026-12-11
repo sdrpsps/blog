@@ -45,7 +45,7 @@ export async function saveWidget(db: D1Database, input: z.input<typeof widgetSch
 
 export function listWidgetsDetailed(db: D1Database) {
   return createDb(db).select({
-    slug: widgets.slug, title: widgets.title, updatedBy: widgets.updatedBy,
+    slug: widgets.slug, title: widgets.title, code: widgets.code, updatedBy: widgets.updatedBy,
     createdAt: widgets.createdAt, updatedAt: widgets.updatedAt,
   }).from(widgets).orderBy(desc(widgets.updatedAt), widgets.slug).all();
 }

@@ -64,7 +64,7 @@ curl http://127.0.0.1:4321/api/v1/drafts \
   --data '{"slug":"my-article","title":"我的文章","markdown":"这里是我写好的正文。"}'
 ```
 
-发稿时，站主在 `/admin` 打开草稿，查看预览后点击发布。公开版本在下一次请求中可见。正文支持表格、代码块和数学公式。插入视频可用 `[!video: 视频说明](<https://example.com/video.mp4>)`，单独成段。
+发稿时，站主在 `/admin` 打开草稿，查看预览后点击发布。公开版本在下一次请求中可见。正文支持表格、代码块、数学公式，以及原生 SSR 折叠块（以 `> [!details: 标题]` 开头的引用块）。插入视频可用 `[!video: 视频说明](<https://example.com/video.mp4>)`，单独成段。学习笔记写作与组件选型指南公开托管于 [public/skills/learning-notes.md](public/skills/learning-notes.md)（线上 `/skills/learning-notes.md`）。
 
 ## 插入交互组件
 

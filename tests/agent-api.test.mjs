@@ -181,7 +181,10 @@ test('MCP exposes the article and React workflow with shared validation', async 
   ]);
   assert.ok(tools.every(tool => tool.inputSchema.type === 'object'));
   const resources = (await request('resources/list')).body.result.resources;
+  assert.deepEqual(resources.map(r => r.uri), ['blog://guide/widgets', 'blog://guide/writing']);
   assert.match((await request('resources/read', { uri: resources[0].uri })).body.result.contents[0].text, /44 × 44 px/);
+  assert.match((await request('resources/read', { uri: resources[0].uri })).body.result.contents[0].text, /\[!details:/);
+  assert.match((await request('resources/read', { uri: resources[1].uri })).body.result.contents[0].text, /learning-notes\.md/);
   assert.equal((await request('unknown')).body.error.code, -32601);
   assert.equal((await request('tools/call', { name: 'unknown' })).body.error.code, -32602);
 
@@ -189,6 +192,8 @@ test('MCP exposes the article and React workflow with shared validation', async 
   assert.equal((await result('get_article', { id: seeded.id, view: 'published' })).owner, owner);
   assert.equal((await call('get_article', {})).isError, true);
   await result('create_widget', example);
+  const listedWidgets = await result('list_widgets', {});
+  assert.deepEqual(listedWidgets[0].exports, ['default']);
   const created = await result('create_draft', { draft: { slug: 'new', title: 'New', markdown: 'Notes' }, idempotencyKey: 'new-one' });
   assert.equal(created.draft.slug, 'new');
   const updated = await result('update_draft', { id: seeded.id, expectedVersion: seeded.version,
