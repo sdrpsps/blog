@@ -71,7 +71,7 @@
   --radius-sm: 10px;
   --radius-pill: 999px;
   --sans: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --serif: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", Georgia, serif;
+  --serif: ui-serif, "Charter", "Bitstream Charter", "Times New Roman", "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", serif;
   --mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
   --ease-structure: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-feedback: cubic-bezier(0.4, 0, 0.2, 1);
@@ -133,6 +133,7 @@ body {
   overflow-wrap: anywhere;
 }
 main { flex: 1; }
+h1, h2, h3, h4, h5, h6 { font-variant-numeric: lining-nums; }
 p { margin: 0 0 1.5rem; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
