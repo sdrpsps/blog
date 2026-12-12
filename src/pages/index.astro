@@ -15,13 +15,17 @@ const latestExcerpt = (latestFull && extractExcerpt(latestFull.markdown, 132)) |
 const latestTags = latest?.tags ?? [];
 const photoPosts = posts.filter(post => post.cover).slice(0, 4);
 const recentPosts = rest.slice(0, 6);
+const heroTitle = '你好，我是 Sunny。';
+const heroCharacters = [...heroTitle];
 ---
 <Layout canonical="/" jsonLd={buildWebsiteJsonLd(site)}>
   <main id="main" class="shell">
     <section class="grid items-center gap-[clamp(1.5rem,4vw,3.5rem)] pt-[clamp(1.5rem,4vw,2.5rem)] motion-safe:animate-[enter_0.32s_var(--ease-structure)_both] desktop:pt-[clamp(2rem,4.5vw,3.25rem)] desktop:has-[.featured-note]:grid-cols-[minmax(0,1.05fr)_minmax(0,1.15fr)]" aria-labelledby="home-title">
-      <div class="min-w-0">
-        <h1 id="home-title" class="mb-[0.6rem] font-serif text-[clamp(2rem,1.55rem_+_2.2vw,3rem)]/[1.2] font-[650]">你好，我是 Sunny。</h1>
-        <p class="mb-2 max-w-[34ch] text-label-2">{config.metadata.description}</p>
+      <div class="hero-intro min-w-0" style={`--hero-character-count: ${heroCharacters.length}`}>
+        <h1 id="home-title" aria-label={heroTitle} class="mb-[0.6rem] font-serif text-[clamp(2rem,1.55rem_+_2.2vw,3rem)]/[1.2] font-[650]">
+          <span aria-hidden="true">{heroCharacters.map((character, index) => <span class="hero-character" style={`--hero-character-index: ${index}`}>{character}</span>)}</span>
+        </h1>
+        <p class="hero-description mb-2 max-w-[34ch] text-label-2">{config.metadata.description}</p>
         <div class="mt-[1.15rem] flex flex-wrap items-center gap-x-[0.85rem] gap-y-2">
           <a href="/posts" class="btn-primary">阅读文章 <span aria-hidden="true">↗</span></a>
           <a href="/about" class="text-link">关于我 <span aria-hidden="true">↗</span></a>
@@ -62,3 +66,47 @@ const recentPosts = rest.slice(0, 6);
     </section>}
   </main>
 </Layout>
+
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-intro {
+      --hero-start: 160ms;
+      --hero-key-interval: 88ms;
+    }
+
+    .hero-character {
+      --hero-key-time: calc(var(--hero-start) + var(--hero-character-index) * var(--hero-key-interval));
+      position: relative;
+      animation: hero-type 1ms var(--hero-key-time) backwards;
+    }
+
+    .hero-character:not(:empty)::after {
+      content: '';
+      position: absolute;
+      inset-inline-start: 100%;
+      inset-block-start: 50%;
+      width: 2px;
+      height: 0.8em;
+      translate: 0 -50%;
+      background: var(--accent);
+      opacity: 0;
+      animation: hero-caret var(--hero-key-interval) steps(1, jump-end) var(--hero-key-time);
+    }
+
+    .hero-description {
+      animation: hero-description-in 360ms var(--ease-structure) calc(var(--hero-start) + var(--hero-character-count) * var(--hero-key-interval) + 100ms) backwards;
+    }
+
+    @keyframes hero-type {
+      from { opacity: 0; }
+    }
+
+    @keyframes hero-caret {
+      from { opacity: 1; }
+    }
+
+    @keyframes hero-description-in {
+      from { opacity: 0; translate: 0 4px; }
+    }
+  }
+</style>
