@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { syncContent } from '../scripts/pull-db.mjs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { renderMarkdown } from '../src/lib/markdown.mjs';
@@ -33,6 +34,9 @@ function createDb(sqlFiles = migrations) {
         return stmt.all(...parameters);
       },
       run: () => execute().run(...parameters),
+      batch: () => query.startsWith('SELECT')
+        ? { success: true, results: execute().all(...parameters).map(row => ({ ...row })) }
+        : { success: true, meta: execute().run(...parameters), results: [] },
     };
   }
   return {
@@ -41,7 +45,7 @@ function createDb(sqlFiles = migrations) {
     async batch(statements) {
       sqlite.exec('BEGIN');
       try {
-        const results = statements.map(query => ({ success: true, meta: query.run(), results: [] }));
+        const results = statements.map(query => query.batch());
         sqlite.exec('COMMIT');
         return results;
       } catch (error) {
@@ -51,6 +55,38 @@ function createDb(sqlFiles = migrations) {
     },
   };
 }
+
+test('pull keeps draft and public revisions distinct, backs up changes and rolls back invalid snapshots', async t => {
+  const source = createDb();
+  const local = createDb();
+  t.after(() => { source.sqlite.close(); local.sqlite.close(); });
+  const content = { slug: 'post', title: 'Post', markdown: 'Published', tags: [], summary: null, cover: null };
+  const { draft } = await createDraft(source, content, 'owner');
+  await changePublication(source, draft.id, 'publish', draft.version, null, 'owner');
+  await updateDraft(source, draft.id, draft.version, { ...content, markdown: 'Draft' }, 'owner');
+  const tables = ['posts', 'revisions', 'publication_events'];
+  const snapshot = database => Object.fromEntries(tables.map(table => [
+    table, database.sqlite.prepare(`SELECT * FROM ${table} ORDER BY id`).all().map(row => ({ ...row })),
+  ]));
+  const remote = snapshot(source);
+  await createDraft(local, { ...content, slug: 'local' }, 'owner');
+  await createAgentToken(local, { agentId: 'local-agent' }, 'owner');
+  const before = snapshot(local);
+  const backups = [];
+  const pull = data => syncContent(local, data, content => backups.push(content));
+
+  await assert.rejects(pull({ ...remote, posts: [] }), /为空/);
+  assert.deepEqual(snapshot(local), before);
+  assert.equal(await pull(remote), true);
+  assert.deepEqual(snapshot(local), remote);
+  assert.equal((await listAgentTokens(local)).length, 1);
+  assert.equal(await pull(remote), false);
+  assert.deepEqual(backups, [before]);
+  const invalid = structuredClone(remote);
+  invalid.posts[0].draft_version = 'missing';
+  await assert.rejects(pull(invalid), /FOREIGN KEY/);
+  assert.deepEqual(snapshot(local), remote);
+});
 
 test('agent tokens authenticate, record last use, support rotation, and revoke immediately', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-05-01T00:00:00Z') });

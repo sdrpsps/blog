@@ -13,6 +13,7 @@
 		"test": "node --test tests/*.test.mjs",
 		"db:generate": "drizzle-kit generate",
 		"db:local": "wrangler d1 migrations apply DB --local",
+		"db:pull": "node scripts/pull-db.mjs",
 		"db:remote": "wrangler d1 migrations apply DB --remote"
 	},
 	"dependencies": {
