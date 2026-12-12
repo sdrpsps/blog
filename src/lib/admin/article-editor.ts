@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ComponentBlock } from '../../components/ComponentBlock';
-import { Editor, Node, mergeAttributes, type JSONContent } from '@tiptap/core';
+import { Editor, Node, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
@@ -12,18 +12,20 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { markdownToTiptap } from '../editor-markdown';
 import type { Reference } from '../component-markdown';
+import { syncComponents } from './component-transaction';
 import type { ArticleComponents } from './article-components';
 
 type Attrs = Record<string, string>;
 type Field = { key: string; label: string; placeholder?: string; max?: number };
 export type Insert = 'link' | 'image' | 'video' | 'component' | 'formula' | 'equation' | 'codeBlock';
-type EditNode = (kind: Insert, attrs: Attrs, pos: () => number | undefined) => void;
+export type ComponentAction = 'edit' | 'copy' | 'settings' | 'caption';
+type EditNode = (kind: Insert, attrs: Attrs, pos: () => number | undefined, action?: ComponentAction) => void;
 
 export const definitions: Record<Insert, { label: string; node?: string; fields: Field[] }> = {
   link: { label: '链接', fields: [{ key: 'href', label: '链接地址', placeholder: 'https://…', max: 2048 }, { key: 'label', label: '链接文字', max: 200 }] },
   image: { label: '图片', node: 'image', fields: [{ key: 'src', label: '图片地址', placeholder: 'https://… 或 /…', max: 2048 }, { key: 'alt', label: '替代文字', max: 200 }] },
   video: { label: '视频', node: 'videoBlock', fields: [{ key: 'src', label: '视频地址', placeholder: 'https://…', max: 2048 }, { key: 'caption', label: '说明', max: 200 }] },
-  component: { label: 'React 组件', node: 'componentBlock', fields: [{ key: 'name', label: '组件' }, { key: 'caption', label: '图注', max: 200 }, { key: 'query', label: '引用参数', placeholder: 'text=ABCD', max: 1000 }] },
+  component: { label: 'React 组件', node: 'componentBlock', fields: [{ key: 'name', label: '组件' }, { key: 'caption', label: '组件描述', max: 200 }, { key: 'query', label: '引用参数', placeholder: 'text=ABCD', max: 1000 }] },
   formula: { label: '行内公式', node: 'inlineMath', fields: [{ key: 'latex', label: 'LaTeX', max: 4000 }] },
   equation: { label: '公式块', node: 'blockMath', fields: [{ key: 'latex', label: 'LaTeX', max: 8000 }] },
   codeBlock: { label: '代码块', node: 'codeBlock', fields: [{ key: 'language', label: '语言', placeholder: 'typescript', max: 50 }] },
@@ -81,11 +83,7 @@ function embeddedNodes(edit: EditNode, library: ArticleComponents) {
             const root = createRoot(dom);
             root.render(createElement(ComponentBlock, {
               library, attrs: attrs as Reference, remove,
-              startEditing: library.openOnInsert === attrs.name,
-              update: ref => {
-                const pos = getPos();
-                if (typeof pos === 'number') editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, ref));
-              },
+              edit: action => edit(kind, attrs, getPos, action),
             }));
             return { dom, stopEvent: () => true, ignoreMutation: () => true, destroy: () => queueMicrotask(() => root.unmount()) };
           }
@@ -141,6 +139,7 @@ export function createArticleEditor(surface: HTMLElement, markdown: string, edit
       ...embeddedNodes(edit, library)],
     content: markdownToTiptap(markdown),
     editorProps: { attributes: { class: 'prose tiptap-prose', 'aria-label': '可视化正文', role: 'textbox', 'aria-multiline': 'true' } },
+    onTransaction: ({ transaction }) => syncComponents(library, transaction),
     onUpdate,
   });
 }
@@ -187,11 +186,9 @@ export function applyInsert(editor: Editor, { kind, attrs, position, selection }
     chain.setTextSelection({ from: selection.from, to: selection.to }).setNode('codeBlock', next).run();
   } else {
     chain.setTextSelection({ from: selection.from, to: selection.to });
-    if (kind === 'component') chain.insertContentAt(selection.$to.depth ? selection.$to.after(1) : selection.to, [
-      { type: definition.node, attrs: next }, { type: 'paragraph' },
-    ] as JSONContent[]).run();
-    else chain.insertContent({ type: definition.node, attrs: next }).run();
-  }}
+    chain.insertContent({ type: definition.node, attrs: next }).run();
+  }
+}
 
 export function editorActions(editor: Editor) {
   return {

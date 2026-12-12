@@ -37,16 +37,19 @@ export function EditorDialog({ title, actions, children, onDismiss, open = true,
   </dialog>;
 }
 
-export function EditorSelect({ searchable, ...props }: ComponentProps<'select'> & { searchable?: boolean }) {
+export function EditorSelect({ searchable, variant, ...props }: ComponentProps<'select'> & {
+  searchable?: boolean;
+  variant?: 'default' | 'toolbar';
+}) {
   const select = useRef<HTMLSelectElement>(null);
   const menu = useRef<PopupSelectController | null>(null);
   useLayoutEffect(() => {
-    const control = enhanceSelect(select.current!, searchable
-      ? { searchable, searchPlaceholder: '搜索组件名称或标识', emptyText: '暂无匹配的组件' }
-      : { variant: 'toolbar' });
+    const control = enhanceSelect(select.current!, {
+      variant, searchable, searchPlaceholder: '搜索组件名称或标识', emptyText: '暂无匹配的组件',
+    });
     menu.current = control;
     return () => control.destroy();
-  }, [searchable]);
-  useLayoutEffect(() => menu.current?.sync(), [props.value]);
+  }, [searchable, variant]);
+  useLayoutEffect(() => menu.current?.sync(), [props.value, props.disabled, props.children]);
   return <select {...props} ref={select} />;
 }

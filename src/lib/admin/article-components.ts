@@ -1,4 +1,3 @@
-import type { editor } from 'monaco-editor';
 import { compileModule } from '../component-compiler.ts';
 import { parseComponents, writeSource, type ComponentSource } from '../component-markdown.ts';
 
@@ -14,11 +13,8 @@ export function previewSource({ code, css }: ComponentSource) {
 export class ArticleComponents {
   tail = '';
   body = '';
-  changed = new Set<string>();
-  openOnInsert?: string;
-  editors = new Set<() => void>();
-  models = new Map<string, Record<keyof ComponentSource, editor.ITextModel>>();
-  private timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private changed = new Set<string>();
+  dirty = false;
   sources = new Map<string, ComponentSource>();
   previews = new Map<string, ReturnType<typeof previewSource>>();
   listeners = new Map<string, Set<() => void>>();
@@ -36,8 +32,8 @@ export class ArticleComponents {
       source[block.file] = block.value;
       sources.set(block.name, source);
     }
-    this.closeEditors();
     this.changed.clear();
+    this.dirty = false;
     this.body = markdown.slice(0, tail);
     this.tail = markdown.slice(tail);
     this.sources = sources;
@@ -46,34 +42,29 @@ export class ArticleComponents {
   }
 
   appendTo(body?: string) {
-    for (const name of this.changed) this.tail = writeSource(this.tail, name, this.sources.get(name)!).trimStart();
-    this.changed.clear();
-    if (body !== undefined) this.body = this.tail ? `${body.trimEnd()}\n\n` : body;
-    else if (this.tail && this.body && !this.body.endsWith('\n')) this.body += '\n\n';
-    return this.body + this.tail;
+    let tail = this.tail;
+    for (const name of this.changed) {
+      const source = this.sources.get(name);
+      if (source) tail = writeSource(tail, name, source).trimStart();
+    }
+    if (body !== undefined) this.body = tail ? `${body.trimEnd()}\n\n` : body;
+    else if (tail && this.body && !this.body.endsWith('\n')) this.body += '\n\n';
+    this.dirty = false;
+    return this.body + tail;
   }
 
-  // Keep every keystroke for save / mode changes. Only the preview is debounced.
-  update(name: string, source: ComponentSource, delay = 0) {
-    this.changed.add(name);
-    this.sources.set(name, source);
+  update(name: string, source?: ComponentSource) {
+    this.dirty = true;
+    if (source) {
+      this.sources.set(name, source);
+      this.changed.add(name);
+    } else {
+      // Undo creation, including a detached copy. Existing fences are never deleted.
+      this.sources.delete(name);
+      this.changed.delete(name);
+    }
     this.previews.delete(name);
-    clearTimeout(this.timers.get(name));
-    const refresh = () => {
-      this.timers.delete(name);
-      this.listeners.get(name)?.forEach(run => run());
-    };
-    if (delay) this.timers.set(name, setTimeout(refresh, delay));
-    else refresh();
-  }
-
-  closeEditors() {
-    this.timers.forEach(timer => clearTimeout(timer));
-    this.timers.clear();
-    this.editors.forEach(close => close());
-    const models = this.models;
-    this.models = new Map();
-    queueMicrotask(() => models.forEach(({ code, css }) => { code.dispose(); css.dispose(); }));
+    this.listeners.get(name)?.forEach(run => run());
   }
 
   preview(name: string): ReturnType<typeof previewSource> {
@@ -88,8 +79,16 @@ export class ArticleComponents {
     listeners.add(run);
     this.listeners.set(name, listeners);
     run();
-    return () => listeners.delete(run);
+    return () => {
+      listeners.delete(run);
+      if (!listeners.size) this.listeners.delete(name);
+    };
   }
+}
+
+export function componentExports(exports: string[]) {
+  const candidates = exports.filter(key => key === 'default' || /^[A-Z]/.test(key));
+  return candidates.length ? candidates : exports;
 }
 
 export function componentChoices(library: ArticleComponents) {
@@ -97,8 +96,7 @@ export function componentChoices(library: ArticleComponents) {
   for (const name of library.sources.keys()) {
     const exports = library.preview(name).source?.exports ?? [];
     // Avoid offering exported helpers alongside React components.
-    const candidates = exports.filter(key => key === 'default' || /^[A-Z]/.test(key));
-    for (const key of candidates.length ? candidates : exports) {
+    for (const key of componentExports(exports)) {
       if (key === 'default') choices.set(name, name);
       else choices.set(`${name}/${key}`, `${key} · ${name}`);
     }

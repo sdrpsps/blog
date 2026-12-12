@@ -1,21 +1,17 @@
 import { Fragment, useEffect, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent } from 'react';
+import { EditorState } from '@tiptap/pm/state';
+import { closeHistory } from '@tiptap/pm/history';
+import { componentTransaction } from '../lib/admin/component-transaction';
 import type { Editor } from '@tiptap/core';
-import { applyInsert, createArticleEditor, definitions, editorActions, isHttps, isLocal, prepareInsert, type Insert } from '../lib/admin/article-editor';
+import { applyInsert, createArticleEditor, definitions, editorActions, isHttps, isLocal, prepareInsert, type ComponentAction, type Insert } from '../lib/admin/article-editor';
 import { markdownToTiptap, tiptapToMarkdown } from '../lib/editor-markdown';
 import '../styles/prose.css';
 import { EditorDialog, EditorSelect } from './EditorControls';
 import { ArticleComponents } from '../lib/admin/article-components';
-import { markdownLimit } from '../lib/component-markdown';
+import { markdownLimit, type Reference } from '../lib/component-markdown';
 import { ComponentIcon } from './ComponentToolbar';
 import { MarkdownPreviews } from './MarkdownPreviews';
-import { ComponentFields } from './ComponentFields';
-
-const starter = { code: `import { useState } from 'react';
-
-export default function Demo() {
-  const [count, setCount] = useState(0);
-  return <button type="button" onClick={() => setCount(count + 1)}>计数 {count}</button>;
-}`, css: 'button { color: var(--accent-text); }' };
+import { ComponentWorkspace } from './ComponentWorkspace';
 
 interface Props {
   errorMessage?: string;
@@ -51,15 +47,14 @@ const inserts = [
 ] as const;
 const tableActions = [['addRowAfter', '添加行'], ['addColumnAfter', '添加列'], ['deleteRow', '删除行'], ['deleteColumn', '删除列'], ['deleteTable', '删除表格']] as const;
 const levels = [1, 2, 3] as const;
-type Panel = ReturnType<typeof prepareInsert>;
+type Panel = ReturnType<typeof prepareInsert> & { action?: ComponentAction };
 
 function Icon({ name }: { name: keyof typeof icons }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>;
 }
 
-function Toolbar({ editor, onInsert, library }: { editor: Editor; library: ArticleComponents; onInsert: (panel: Panel) => void }) {
+function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel) => void }) {
   const more = useRef<HTMLDetailsElement>(null);
-  const [adding, setAdding] = useState(false);
   const [, refresh] = useReducer(count => count + 1, 0);
   useEffect(() => {
     const menu = more.current!;
@@ -67,12 +62,9 @@ function Toolbar({ editor, onInsert, library }: { editor: Editor; library: Artic
       if (menu.open && !event.composedPath().includes(menu)) menu.open = false;
     };
     document.addEventListener('pointerdown', dismiss);
-    const cancelInsert = () => setAdding(false);
-    editor.on('update', cancelInsert);
     editor.on('transaction', refresh);
     return () => {
       document.removeEventListener('pointerdown', dismiss);
-      editor.off('update', cancelInsert);
       editor.off('transaction', refresh);
     };
   }, [editor]);
@@ -84,8 +76,6 @@ function Toolbar({ editor, onInsert, library }: { editor: Editor; library: Artic
       'data-command': action,
       onClick() {
         more.current!.open = false;
-        if (action === 'component') return setAdding(!adding);
-        setAdding(false);
         if (action in actions) actions[action as keyof typeof actions]();
         else onInsert(prepareInsert(editor, action as Insert));
       },
@@ -94,7 +84,7 @@ function Toolbar({ editor, onInsert, library }: { editor: Editor; library: Artic
 
   return <div className="article-edit-controls">
     <div className="editor-toolbar" role="group" aria-label="正文格式">
-      <EditorSelect aria-label="段落层级" value={level ? `h${level}` : 'paragraph'} onChange={event => {
+      <EditorSelect variant="toolbar" aria-label="段落层级" value={level ? `h${level}` : 'paragraph'} onChange={event => {
         const next = levels.find(level => event.target.value === `h${level}`);
         const chain = editor.chain().focus();
         if (next) chain.setHeading({ level: next }).run();
@@ -115,7 +105,7 @@ function Toolbar({ editor, onInsert, library }: { editor: Editor; library: Artic
       <span className="tool-sep" aria-hidden="true" />
       <div className="tool-group">
         <button type="button" className="tool-btn" {...command('image')}><Icon name="image" /> 插入图片</button>
-        <button type="button" className="tool-btn" {...command('component')} aria-expanded={adding}><ComponentIcon /> 插入 React 组件</button>
+        <button type="button" className="tool-btn" {...command('component')} aria-haspopup="dialog"><ComponentIcon /> 插入 React 组件</button>
         <details ref={more} className="editor-more" onKeyDown={event => {
           if (event.key !== 'Escape' || !event.currentTarget.open) return;
           event.preventDefault();
@@ -136,15 +126,6 @@ function Toolbar({ editor, onInsert, library }: { editor: Editor; library: Artic
         <button type="button" className="tool-btn" {...command('redo')} disabled={!editor.can().redo()} aria-label="重做" title="重做"><Icon name="redo" /></button>
       </div>
     </div>
-    {adding && <ComponentFields library={library} cancel={() => setAdding(false)} apply={(ref, create) => {
-      if (create) {
-        library.update(ref.name, starter);
-        library.openOnInsert = ref.name;
-      }
-      applyInsert(editor, prepareInsert(editor, 'component'), ref);
-      library.openOnInsert = undefined;
-      setAdding(false);
-    }} />}
     {editor.isActive('table') && <div className="editor-actions editor-table-tools" role="group" aria-label="编辑表格">
       {tableActions.map(([action, label]) => <button key={action} type="button" className={action === 'deleteTable' ? 'tool-btn tool-danger' : 'tool-btn'} {...command(action)}>{label}</button>)}
     </div>}
@@ -190,6 +171,7 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
   const source = useRef<HTMLTextAreaElement>(null);
   const original = useRef(values.markdown);
   const dirty = useRef(false);
+  const initialized = useRef(false);
   const [library] = useState(() => new ArticleComponents());
   const [preview, setPreview] = useState(values.markdown);
   const timer = useRef(0);
@@ -203,16 +185,17 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
 
   useLayoutEffect(() => {
     const body = library.load(original.current);
-    if (body === undefined) setVisual(false);
+    initialized.current = body !== undefined;
+    if (!initialized.current) setVisual(false);
     const instance = createArticleEditor(surface.current!, body ?? '',
-      (kind, attrs, position) => setPanel(prepareInsert(instance, kind, attrs, position)),
+      (kind, attrs, position, action) => setPanel({ ...prepareInsert(instance, kind, attrs, position), action }),
       () => { dirty.current = true; setError(''); }, library);
     setEditor(instance);
-    return () => { clearTimeout(timer.current); instance.destroy(); library.closeEditors(); };
+    return () => { clearTimeout(timer.current); instance.destroy(); };
   }, []);
 
   function syncMarkdown() {
-    if (visual && editor && (dirty.current || library.changed.size)) {
+    if (visual && editor && (dirty.current || library.dirty)) {
       const body = dirty.current ? tiptapToMarkdown(editor.getJSON() as Parameters<typeof tiptapToMarkdown>[0]) : undefined;
       original.current = library.appendTo(body);
       source.current!.value = original.current;
@@ -224,17 +207,21 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
     clearTimeout(timer.current);
     if (!next) {
       syncMarkdown();
-      library.closeEditors();
       setPanel(undefined);
       setPreview(original.current);
-    } else {
+    } else if (source.current!.value !== original.current || !initialized.current) {
       const body = library.load(source.current!.value);
       if (body === undefined) {
         setError('请先在 Markdown 源码中修正文末的组件定义、位置或重复标识。草稿仍可保存。');
         return;
       }
       original.current = source.current!.value;
-      editor.commands.setContent(markdownToTiptap(body), { emitUpdate: false });
+      initialized.current = true;
+      // A raw Markdown rewrite replaces body and fences together. Discard stale steps.
+      editor.view.updateState(EditorState.create({
+        doc: editor.schema.nodeFromJSON(markdownToTiptap(body)), plugins: editor.state.plugins,
+      }));
+      editor.view.dispatch(editor.state.tr);
       library.listeners.forEach(group => group.forEach(run => run()));
       dirty.current = false;
     }
@@ -298,7 +285,7 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
             </div>
           </div>
         </div>
-        {editor && visual && <Toolbar editor={editor} onInsert={setPanel} library={library} />}
+        {editor && visual && <Toolbar editor={editor} onInsert={setPanel} />}
         <div className="article-editor-body">
           <div className="editor-surface" ref={surface} hidden={!visual} />
           <textarea ref={source} name="markdown" hidden={visual} defaultValue={values.markdown} className="markdown-editor" aria-label="Markdown 正文" rows={16} maxLength={markdownLimit} spellCheck={false} placeholder="开始写正文…" onChange={() => {
@@ -324,6 +311,26 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
         {(isHttps(cover) || isLocal(cover)) && <img className="editor-cover" alt="封面预览" src={cover} />}
       </div>
     </EditorDialog>
-    {editor && panel && <InsertDialog editor={editor} panel={panel} close={() => setPanel(undefined)} />}
+    {editor && panel && (panel.kind === 'component' ? <ComponentWorkspace
+      library={library} doc={editor.state.doc} initial={panel.position ? panel.attrs as Reference : undefined}
+      action={panel.action} cancel={() => {
+        setPanel(undefined);
+        if (!panel.position) editor.commands.focus(undefined, { scrollIntoView: false });
+      }}
+      apply={(ref, source) => {
+        const pos = panel.position?.();
+        if (panel.position && pos === undefined) return;
+        const tr = componentTransaction(editor.state, library, ref, source, pos);
+        setPanel(undefined);
+        if (tr.steps.length) {
+          editor.view.dispatch(tr);
+          editor.view.dispatch(closeHistory(editor.state.tr));
+        }
+        if (!panel.position) editor.commands.focus();
+        else requestAnimationFrame(() => {
+          const card = editor.view.nodeDOM(pos!);
+          if (card instanceof HTMLElement) card.querySelector<HTMLElement>('.btn-secondary')?.focus({ preventScroll: true });
+        });
+      }} /> : <InsertDialog editor={editor} panel={panel} close={() => setPanel(undefined)} />)}
   </>;
 }

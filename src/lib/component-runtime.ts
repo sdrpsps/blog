@@ -47,9 +47,15 @@ export function createComponentHost(element: HTMLElement) {
   shadow.replaceChildren(base, style, container);
   const root = createRoot(container);
   let generation = 0;
+  let lastCode: string | undefined;
+  let lastProps: string | undefined;
   return {
-    run(source: Module | undefined, { export: name, ...props }: Record<string, string>, error?: string) {
+    run(source: Module | undefined, { export: name, ...props }: Record<string, string>, error?: string, force = true) {
       style.textContent = source?.css ?? '';
+      const signature = JSON.stringify([name, props]);
+      if (!force && source && source.compiled === lastCode && signature === lastProps) return;
+      lastCode = source?.compiled;
+      lastProps = signature;
       try {
         if (!source) throw new Error(error || '缺少组件定义。');
         const component = resolveExport(executeModule(source), name || 'default');

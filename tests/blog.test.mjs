@@ -447,34 +447,6 @@ test('visual edits preserve the original definition tail and only rerun matching
   assert.equal(parseComponents(saved).refs.length, 2);
 });
 
-test('inline source edits survive immediate serialization and refresh shared instances only after typing stops', async t => {
-  const { ArticleComponents } = await import('../src/lib/admin/article-components.ts');
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const library = new ArticleComponents();
-  const body = '保留  **原文**  \n\n[!react-component](demo)\n\n[!react-component](demo?export=Quiz)';
-  const source = { code: 'export default () => null; export function Quiz(){}', css: '' };
-  library.load(writeSource(body, 'demo', source));
-  let calls = 0;
-  library.subscribe('demo', () => calls++);
-  library.subscribe('demo', () => calls++);
-  library.subscribe('other', () => calls += 10);
-  library.update('demo', { ...source, code: 'export function' }, 250);
-  t.mock.timers.tick(200);
-  const final = { ...source, css: 'button { color: red }' };
-  library.update('demo', final, 250);
-  const saved = library.appendTo();
-  assert.equal(saved, writeSource(body, 'demo', final));
-  assert.equal(library.appendTo(), saved);
-  t.mock.timers.tick(249);
-  assert.equal(calls, 12);
-  t.mock.timers.tick(1);
-  assert.equal(calls, 14);
-  library.update('demo', source, 250);
-  library.closeEditors();
-  t.mock.timers.tick(250);
-  assert.equal(calls, 14);
-});
-
 test('component picker distinguishes named exports, skips helpers and tracks edited definitions', async () => {
   const { ArticleComponents, componentChoices } = await import('../src/lib/admin/article-components.ts');
   const library = new ArticleComponents();
