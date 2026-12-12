@@ -1,5 +1,6 @@
 ---
 import ArrowLeft from '@lucide/astro/icons/arrow-left';
+import ArrowUp from '@lucide/astro/icons/arrow-up';
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ArticleBody from '../../components/ArticleBody.astro';
@@ -38,7 +39,12 @@ const { repo, repoId, categoryId } = config.giscus;
         </div>
         {post.summary && <p class="post-intro">{post.summary}</p>}
       </header>
-      <ArticleBody build={post.compiledComponents} markdown={post.markdown} cover={post.cover} />
+      <ArticleBody build={post.compiledComponents} markdown={post.markdown} cover={post.cover}>
+        <nav aria-label="文末导航" class="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-separator pt-4">
+          <a href="/posts" class="text-link"><ArrowLeft size="1em" /> 返回文章列表</a>
+          <a href="#" class="text-link">返回顶部 <ArrowUp size="1em" /></a>
+        </nav>
+      </ArticleBody>
     </article>
     <section class="comments-card" id="comments" aria-labelledby="comments-title">
       <h2 id="comments-title">评论</h2>

@@ -51,6 +51,7 @@ const { segments, headings } = await renderMarkdown(markdown);
               {segment.caption && <figcaption class="component-caption">{segment.caption}</figcaption>}
             </figure>)}
       </div>
+      <slot />
     </div>
   </div>
 </div>
@@ -61,28 +62,59 @@ const { segments, headings } = await renderMarkdown(markdown);
   const ring = document.querySelector<SVGCircleElement>('[data-toc-ring]');
   const rail = document.querySelector<HTMLElement>('[data-toc-rail]');
   const nav = document.querySelector<HTMLElement>('[data-toc-nav]');
-  const siteNav = document.querySelector('.site-nav');
-  const desktopNav = matchMedia('(min-width: 900px)');
+  const root = document.documentElement;
+  const siteNav = document.querySelector<HTMLElement>('.site-nav');
+  const readingNav = root.hasAttribute('data-article') ? siteNav : null;
   const wideToc = matchMedia('(min-width: 1220px)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const bar = document.querySelector<HTMLElement>('[data-reading-progress]');
-  const fallback = bar && !CSS.supports('animation-timeline: scroll()');
+  const prose = document.querySelector<HTMLElement>('.article-card-body > .prose')!;
+  const fallback = bar && !CSS.supports('(animation-timeline: scroll()) and (animation-range-end: 1px)');
   const links = Array.from(nav?.querySelectorAll('a') ?? []);
   const headings = links.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))));
-  const navBottom = () => desktopNav.matches ? (siteNav?.getBoundingClientRect().bottom ?? 0) : 0;
+  const headingOffset = () => parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+  let navOrigin = 0;
   let frame = 0;
+  let readingDistance = 0;
+
+  function measureReadingDistance() {
+    const bottom = documentTop(prose) + prose.offsetHeight;
+    const roundingTolerance = 2;
+    readingDistance = Math.max(0, Math.min(bottom, root.scrollHeight) - root.clientHeight - roundingTolerance);
+    if (bar && !fallback) bar.style.setProperty('animation-range-end', `${readingDistance}px`);
+    queueUpdate();
+  }
+
+  function updateReadingNav(top: number) {
+    if (!readingNav || panel?.open) return;
+    const hidden = readingNav.hasAttribute('data-collapsed');
+    if (top <= 32) {
+      navOrigin = 0;
+      if (hidden) readingNav.removeAttribute('data-collapsed');
+      return;
+    }
+    navOrigin = hidden ? Math.max(navOrigin, top) : Math.min(navOrigin, top);
+    if (hidden ? navOrigin - top >= 80 : top - navOrigin >= 64) {
+      readingNav.toggleAttribute('data-collapsed', !hidden);
+      navOrigin = top;
+    }
+  }
 
   function update() {
-    const edge = navBottom() + 32;
+    const edge = headingOffset() + 16;
     const current = headings.findLastIndex(heading => heading && heading.getBoundingClientRect().top <= edge);
     links.forEach((link, index) => {
       if (index === current) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
     });
-    const root = document.documentElement;
     const distance = root.scrollHeight - root.clientHeight;
-    const progress = distance > 0 ? Math.min(1, Math.max(0, root.scrollTop / distance)) : 0;
-    if (ring && !wideToc.matches) ring.style.strokeDashoffset = String(100 * (1 - progress));
+    const top = Math.max(0, Math.min(root.scrollTop, distance));
+    const progress = top >= readingDistance ? 1 : top / readingDistance;
+    updateReadingNav(top);
+    if (ring && !wideToc.matches) {
+      ring.style.strokeDasharray = progress === 1 ? 'none' : '';
+      ring.style.strokeDashoffset = String(100 * (1 - progress));
+    }
     if (fallback && bar) bar.style.transform = `scaleX(${reducedMotion.matches ? 0 : progress})`;
   }
 
@@ -110,7 +142,7 @@ const { segments, headings } = await renderMarkdown(markdown);
   function jumpToHeading(heading: HTMLElement) {
     heading.focus({ preventScroll: true });
     const scroll = (behavior: ScrollBehavior) => {
-      const top = Math.max(0, documentTop(heading) - navBottom() - 16);
+      const top = Math.max(0, documentTop(heading) - headingOffset());
       scrollTo({ top, behavior });
     };
     const pending = Array.from(document.querySelectorAll<HTMLImageElement>('.prose img'))
@@ -144,7 +176,6 @@ const { segments, headings } = await renderMarkdown(markdown);
   }
 
   if (panel && trigger && rail && nav) {
-    const root = document.documentElement;
     const background = Array.from(document.querySelectorAll<HTMLElement>('.post-heading, .article-cover-figure, .article-card, .comments-card, .preview-tools, .site-footer'));
     const chrome = [siteNav, trigger].filter((el): el is HTMLElement => el instanceof HTMLElement);
     let originTimer = 0;
@@ -405,9 +436,10 @@ const { segments, headings } = await renderMarkdown(markdown);
     });
   }
   if (fallback) reducedMotion.addEventListener('change', queueUpdate);
-  if (panel || fallback) {
+  if (panel || bar || readingNav) {
     addEventListener('scroll', queueUpdate, { passive: true });
-    addEventListener('resize', queueUpdate);
-    queueUpdate();
+    addEventListener('resize', measureReadingDistance);
+    new ResizeObserver(measureReadingDistance).observe(prose.closest('article') ?? prose);
+    measureReadingDistance();
   }
 </script>

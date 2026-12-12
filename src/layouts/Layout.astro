@@ -43,7 +43,7 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const current = (href: string) => path === href ? 'page' : href !== '/' && path.startsWith(href + '/') ? 'location' : undefined;
 ---
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-article={type === 'article' ? '' : undefined}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -115,13 +115,13 @@ const current = (href: string) => path === href ? 'page' : href !== '/' && path.
 }
 .skip-link:focus { transform: none; }
 
-.site-nav {
+:is(.site-nav, .toc-trigger) {
   background: var(--bg-elevated);
   border: 1px solid var(--glass-edge);
-  box-shadow: inset 0 1px 0 var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-border), var(--ui-shadow-float);
 }
 @supports ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
-  .site-nav {
+  :is(.site-nav, .toc-trigger) {
     background: var(--glass-bg);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
     backdrop-filter: blur(20px) saturate(180%);
@@ -136,9 +136,9 @@ const current = (href: string) => path === href ? 'page' : href !== '/' && path.
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border-radius: var(--radius-lg);
+  gap: 2px;
+  padding: 5px;
+  border-radius: var(--radius-pill);
 }
 .site-nav a {
   position: relative;
@@ -146,15 +146,15 @@ const current = (href: string) => path === href ? 'page' : href !== '/' && path.
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 0.2rem;
-  min-height: 48px;
-  border-radius: var(--radius-md);
-  padding: 0.25rem;
+  gap: 0.125rem;
+  min-height: 44px;
+  border-radius: inherit;
+  padding: 0.125rem;
   color: var(--label);
   font-size: 0.75rem;
   line-height: 1.25;
 }
-.site-nav svg { width: 1.25rem; height: 1.25rem; }
+.site-nav svg { width: 1.375rem; height: 1.375rem; }
 .site-nav a[aria-current] { font-weight: 650; }
 .site-nav-selection {
   position: absolute;
@@ -165,15 +165,54 @@ const current = (href: string) => path === href ? 'page' : href !== '/' && path.
   background: linear-gradient(155deg, var(--nav-selection-top), var(--nav-selection-bottom));
   box-shadow: inset 0 0 0 1px var(--separator-strong), inset 0 1px 0 var(--glass-border), var(--ui-shadow-sm);
 }
+@media (width < 900px) {
+  body {
+    --dock-size: 64px;
+    --glass-bg: var(--dock-bg);
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    z-index: 3;
+    inset: auto 0 0;
+    height: calc(var(--dock-size) + 1.5rem + env(safe-area-inset-bottom));
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+    mask-image: linear-gradient(transparent, black 65%);
+  }
+  body:has(> .site-nav[data-collapsed]:not(:focus-within))::after { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    body::after { transition: opacity var(--nav-slide-duration) var(--ease-structure); }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    body::after { content: none; }
+  }
+  :is(.site-nav, .toc-trigger) {
+    box-shadow:
+      inset 1px 1px 1px var(--dock-highlight),
+      inset -1px -1px 1px var(--dock-reflection),
+      var(--dock-shadow);
+  }
+  .site-nav { min-height: var(--dock-size); }
+  .site-nav a[aria-current] { color: var(--dock-accent); }
+  .site-nav a[aria-current] svg { stroke-width: 2.25; }
+  .site-nav-selection {
+    background: var(--dock-selection);
+    box-shadow: none;
+  }
+}
 @media (hover: hover) {
   .site-nav a:hover:not([aria-current]) { background-color: var(--fill-hover); }
 }
 
 .reading-progress { position: fixed; z-index: 5; inset: 0 0 auto; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; pointer-events: none; }
-@keyframes read { to { transform: scaleX(1); } }
+@keyframes read { from { transform: scaleX(0); } }
 
 @media (min-width: 900px) {
-  :root { --sticky-offset: calc(env(safe-area-inset-top) + 4.75rem); }
+  :root { --header-offset: calc(env(safe-area-inset-top) + 4.75rem); }
+  :root:not([data-article]) { --sticky-offset: var(--header-offset); }
+  html[data-article] { scroll-padding-top: var(--header-offset); }
   body { padding-bottom: env(safe-area-inset-bottom); }
   .site-nav {
     position: sticky;
@@ -183,15 +222,15 @@ const current = (href: string) => path === href ? 'page' : href !== '/' && path.
     margin: 0.875rem auto 0;
     display: flex;
     align-items: center;
+    gap: 0.25rem;
     padding: 0.25rem 0.5rem;
-    border-radius: var(--radius-pill);
   }
-  .site-nav { box-shadow: inset 0 1px 0 var(--glass-border), var(--ui-shadow-float); }
   .site-nav svg { display: none; }
-  .site-nav a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; padding: 0 0.7rem; border-radius: var(--radius-pill); font-size: 0.9375rem; }
+  .site-nav a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; padding: 0 0.7rem; font-size: 0.9375rem; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .site-nav { background: var(--bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :is(.site-nav, .toc-trigger) { background: var(--bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--ui-shadow-float); }
+  .site-nav a[aria-current] { color: var(--label); }
   .site-nav-selection {
     background: color-mix(in srgb, var(--label) 12%, var(--bg-elevated));
     box-shadow: inset 0 0 0 1px var(--separator-strong);
@@ -217,11 +256,11 @@ const current = (href: string) => path === href ? 'page' : href !== '/' && path.
   }
   ::view-transition-old(site-nav-selection) { display: none; }
   ::view-transition-new(site-nav-selection) { animation: none; mix-blend-mode: normal; }
-  .site-nav { transition: background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure); }
+  .site-nav { transition: translate var(--nav-slide-duration) var(--ease-structure), background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure); }
   .site-nav a { transition: background-color 150ms var(--ease-feedback), transform 120ms var(--ease-feedback); }
   .site-nav a:active { transform: scale(0.975); }
-  @supports (animation-timeline: scroll()) {
-    .reading-progress { animation: read linear both; animation-timeline: scroll(root block); }
+  @supports (animation-timeline: scroll()) and (animation-range-end: 1px) {
+    .reading-progress { transform: scaleX(1); animation: read linear both; animation-timeline: scroll(root block); }
   }
 }
 }

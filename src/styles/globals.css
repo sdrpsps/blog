@@ -66,6 +66,12 @@
   --glass-edge: rgba(56, 44, 37, 0.08);
   --nav-selection-top: rgba(255, 255, 255, 0.78);
   --nav-selection-bottom: rgba(174, 143, 122, 0.18);
+  --dock-bg: rgba(255, 253, 250, 0.62);
+  --dock-highlight: rgba(255, 255, 255, 0.95);
+  --dock-reflection: rgba(255, 255, 255, 0.52);
+  --dock-selection: rgba(226, 220, 214, 0.72);
+  --dock-accent: #943711;
+  --dock-shadow: 0 5px 22px rgba(48, 34, 23, 0.14), 0 1px 4px rgba(48, 34, 23, 0.08);
   --radius-lg: 22px;
   --radius-md: 14px;
   --radius-sm: 10px;
@@ -74,6 +80,7 @@
   --serif: ui-serif, "Charter", "Bitstream Charter", "Times New Roman", "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", serif;
   --mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
   --ease-structure: cubic-bezier(0.32, 0.72, 0, 1);
+  --nav-slide-duration: 320ms;
   --ease-feedback: cubic-bezier(0.4, 0, 0.2, 1);
   --gutter: clamp(1rem, 4vw, 3rem);
   --reading-width: min(48rem, calc(100% - 2 * var(--gutter)));
@@ -114,6 +121,12 @@
     --glass-edge: rgba(245, 239, 232, 0.1);
     --nav-selection-top: rgba(255, 246, 235, 0.14);
     --nav-selection-bottom: rgba(255, 246, 235, 0.065);
+    --dock-bg: rgba(32, 30, 29, 0.72);
+    --dock-highlight: rgba(255, 255, 255, 0.34);
+    --dock-reflection: rgba(255, 255, 255, 0.15);
+    --dock-selection: rgba(75, 70, 67, 0.76);
+    --dock-accent: #FFB58D;
+    --dock-shadow: 0 5px 22px rgba(0, 0, 0, 0.32), 0 1px 4px rgba(0, 0, 0, 0.2);
   }
   img { filter: brightness(0.94); }
 }
