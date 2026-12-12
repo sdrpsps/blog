@@ -14,6 +14,9 @@ const slug = decodeRouteParam(Astro.params.slug);
 const post = await getPublic(env.DB, slug);
 if (!post) Astro.response.status = 404;
 const tags = post?.tags ?? [];
+const publishedDay = post ? formatDay(post.publishedAt) : '';
+const updatedDay = post ? formatDay(post.publicUpdatedAt) : '';
+const updateLabel = updatedDay.slice(0, 4) === publishedDay.slice(0, 4) ? updatedDay.slice(5) : updatedDay;
 const postUrlPath = post ? postPath(post.slug) : '';
 const description = (post && (post.summary || extractExcerpt(post.markdown, 150))) || config.metadata.description;
 const article = post ? { publishedAt: post.publishedAt, modifiedAt: post.publicUpdatedAt, tags } : undefined;
@@ -32,12 +35,18 @@ const { repo, repoId, categoryId } = config.giscus;
       <header class="post-heading">
         <a href="/posts" class="text-link"><ArrowLeft size="1em" /> 返回文章</a>
         <h1>{post.title}</h1>
-        <div class="post-meta">
-          {tags.map(tag => <a class="tag-pill" href={`/posts?tag=${encodeURIComponent(tag)}`}>{tag}</a>)}
-          <time datetime={post.publishedAt}>{formatDay(post.publishedAt)}</time>
-          {post.publicUpdatedAt > post.publishedAt && <time datetime={post.publicUpdatedAt}>更新于 {formatDay(post.publicUpdatedAt)}</time>}
-        </div>
         {post.summary && <p class="post-intro">{post.summary}</p>}
+        <div class="post-meta">
+          <div class="post-dates">
+            <span><span class="sr-only">发布于 </span><time datetime={post.publishedAt}>{publishedDay}</time></span>
+            {updatedDay > publishedDay && <span class="post-updated">
+              <span aria-hidden="true">·</span>更新于 <time datetime={post.publicUpdatedAt}>{updateLabel}</time>
+            </span>}
+          </div>
+          {tags.length > 0 && <div class="post-tags">
+            {tags.map(tag => <a href={`/posts?tag=${encodeURIComponent(tag)}`} rel="tag"><span class="tag-pill">{tag}</span></a>)}
+          </div>}
+        </div>
       </header>
       <ArticleBody build={post.compiledComponents} markdown={post.markdown} cover={post.cover}>
         <nav aria-label="文末导航" class="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-separator pt-4">
