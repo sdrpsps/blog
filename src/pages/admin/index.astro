@@ -1,4 +1,5 @@
 ---
+import Plus from '@lucide/astro/icons/plus';
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import UnpublishArticle from '../../components/UnpublishArticle.astro';
@@ -12,7 +13,7 @@ const drafts = await listDrafts(env.DB);
       <h1>写作后台</h1>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <a class="btn-secondary" href="/admin/tokens">管理令牌</a>
-        <a class="btn-primary" href="/admin/new">新建文章 <span aria-hidden="true">＋</span></a>
+        <a class="btn-primary" href="/admin/new">新建文章 <Plus size="1em" /></a>
         {Astro.locals.owner !== 'local-owner' && <form method="post" action="/auth/logout"><button class="btn-secondary" type="submit" data-pending-label="退出中…">退出登录</button></form>}
       </div>
     </header>

@@ -1,4 +1,5 @@
 ---
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import ArticleListItem from '../components/ArticleListItem.astro';
@@ -27,8 +28,8 @@ const heroCharacters = [...heroTitle];
         </h1>
         <p class="hero-description mb-2 max-w-[34ch] text-label-2">{config.metadata.description}</p>
         <div class="mt-[1.15rem] flex flex-wrap items-center gap-x-[0.85rem] gap-y-2">
-          <a href="/posts" class="btn-primary">阅读文章 <span aria-hidden="true">↗</span></a>
-          <a href="/about" class="text-link">关于我 <span aria-hidden="true">↗</span></a>
+          <a href="/posts" class="btn-primary">阅读文章 <ArrowUpRight size="1em" /></a>
+          <a href="/about" class="text-link">关于我 <ArrowUpRight size="1em" /></a>
         </div>
       </div>
       {latest && <a class="featured-note group grid min-w-0 gap-[0.7rem] rounded-ui-lg border border-separator bg-cell p-[clamp(1rem,2.6vw,1.5rem)] hover:border-separator-strong motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)]" href={postPath(latest.slug)}>
@@ -42,7 +43,7 @@ const heroCharacters = [...heroTitle];
         {latest.cover && <img class="aspect-video w-full rounded-ui-md object-cover" src={latest.cover} alt="" decoding="async" />}
         <h2 class="font-serif text-[clamp(1.375rem,1rem_+_1vw,1.75rem)]/[1.4] font-[650]">{latest.title}</h2>
         {latestExcerpt && <p class="m-0 rounded-ui-md border-s-[3px] border-accent bg-elevated px-4 py-3.5 text-label-2">{latestExcerpt}</p>}
-        <span class="flex w-fit items-center gap-[0.45rem] text-[0.9375rem] font-semibold text-accent-text">继续阅读 <span class="row-arrow motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)] motion-safe:group-hover:translate-x-[3px] motion-safe:group-hover:-translate-y-[3px] motion-safe:group-focus-visible:translate-x-[3px] motion-safe:group-focus-visible:-translate-y-[3px]" aria-hidden="true">↗</span></span>
+        <span class="flex w-fit items-center gap-[0.45rem] text-[0.9375rem] font-semibold text-accent-text">继续阅读 <ArrowUpRight class="row-arrow" size="1.125rem" /></span>
       </a>}
     </section>
     {photoPosts.length > 0 && <section class="mt-[clamp(2.25rem,5vw,3.75rem)]" aria-labelledby="moments-title">
@@ -58,7 +59,7 @@ const heroCharacters = [...heroTitle];
     {(recentPosts.length > 0 || !latest) && <section class="mt-[clamp(2.25rem,5vw,3.75rem)]" id="latest" aria-labelledby="latest-title">
       <div class="section-head">
         <h2 id="latest-title">最近记事</h2>
-        <a class="text-link" href="/posts">查看全部 <span aria-hidden="true">↗</span></a>
+        <a class="text-link" href="/posts">查看全部 <ArrowUpRight size="1em" /></a>
       </div>
       {recentPosts.length > 0 ? <div class="grouped-list">
         {recentPosts.map(post => <ArticleListItem post={post} />)}

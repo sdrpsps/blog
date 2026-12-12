@@ -6,9 +6,24 @@ import { closeHistory, history, redo, undo, undoDepth } from '@tiptap/pm/history
 import { ArticleComponents } from '../src/lib/admin/article-components.ts';
 import { componentTransaction, syncComponents } from '../src/lib/admin/component-transaction.ts';
 import { availableName, draftReference, missingExports, readSettings, starter } from '../src/lib/admin/component-draft.ts';
+import { isSaveShortcut } from '../src/lib/admin/shortcuts.ts';
 import { markdownToTiptap, tiptapToMarkdown } from '../src/lib/editor-markdown.ts';
 import { parseComponents, readSource, writeSource } from '../src/lib/component-markdown.ts';
 import { compileComponents } from '../src/lib/component-compiler.ts';
+
+test('article and component saves only handle an unclaimed Cmd+S or Ctrl+S', () => {
+  for (const metaKey of [true, false]) {
+    const save = { key: 's', metaKey, ctrlKey: !metaKey };
+    assert.ok(isSaveShortcut(save));
+    assert.ok(isSaveShortcut({ ...save, key: 'S' }));
+    for (const flag of ['shiftKey', 'altKey', 'isComposing', 'defaultPrevented']) {
+      assert.equal(isSaveShortcut({ ...save, [flag]: true }), false);
+    }
+    assert.equal(isSaveShortcut({ ...save, key: 'z' }), false);
+  }
+  assert.equal(isSaveShortcut({ key: 's', metaKey: false, ctrlKey: false }), false);
+  assert.equal(isSaveShortcut({ key: 's', metaKey: true, ctrlKey: true }), false);
+});
 
 const schema = new Schema({ nodes: {
   doc: { content: 'block+' }, paragraph: { group: 'block', content: 'text*' }, text: {},

@@ -220,7 +220,7 @@ img, video { display: block; max-width: 100%; height: auto; }
 .grouped-list > :first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
 .grouped-list > :last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
 .grouped-list > a:focus-visible { outline-offset: -3px; }
-.row-arrow { color: var(--accent-text); line-height: 1; }
+.row-arrow { flex: none; color: var(--accent-text); }
 .empty { color: var(--label-2); }
 .empty p { margin-bottom: 0.5rem; }
 
@@ -251,9 +251,10 @@ img, video { display: block; max-width: 100%; height: auto; }
     transition: background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure);
   }
   .text-link { transition: background-color 150ms var(--ease-feedback), color 150ms var(--ease-feedback); }
-  .text-link > [aria-hidden='true'] { transition: transform 150ms var(--ease-feedback); }
-  .text-link:hover > [aria-hidden='true'] { transform: translate(2px, -2px); }
-  .text-link:hover > [aria-hidden='true']:first-child { transform: translateX(-2px); }
+  .row-arrow, .text-link > .lucide { transition: transform 150ms var(--ease-feedback); }
+  .group:is(:hover, :focus-visible) .row-arrow { transform: translate(3px, -3px); }
+  .text-link:hover > .lucide-arrow-up-right { transform: translate(2px, -2px); }
+  .text-link:hover > .lucide-arrow-left { transform: translateX(-2px); }
   :is(.btn-primary, .btn-secondary, .btn-danger, .tag-pill) { transition: transform 120ms var(--ease-feedback), background-color 150ms var(--ease-feedback), border-color 150ms var(--ease-feedback); }
   :is(.btn-primary, .btn-secondary, .btn-danger, .tag-pill):active { transform: scale(0.975); }
 }

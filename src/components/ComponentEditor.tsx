@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Hash, Redo2, Undo2 } from 'lucide-react';
 import { monaco } from '../lib/admin/monaco-setup';
 import type { ComponentSource } from '../lib/component-markdown';
-import { ComponentIcon } from './ComponentToolbar';
+import { ReactMark } from './ReactMark';
 
 type File = keyof ComponentSource;
 type Props = {
@@ -96,16 +97,14 @@ export default function ComponentEditor({ initial, name, entry, autoFocus, selec
         {(['code', 'css'] as const).map(key => <button key={key} type="button" role="tab" id={`${id}-${key}`}
           aria-selected={file === key} aria-controls={id} tabIndex={file === key ? 0 : -1} title={name + extensions[key]}
           onClick={() => activate.current?.(key)}>
-          {key === 'code' ? <ComponentIcon /> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-            <path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17" />
-          </svg>}
+          {key === 'code' ? <ReactMark /> : <Hash />}
           {key === 'code' ? 'TSX' : 'CSS'}
         </button>)}
       </div>
       {(['undo', 'redo'] as const).map(action => {
         const label = action === 'undo' ? '撤销代码修改' : '重做代码修改';
-        return <button type="button" key={action} disabled={!history[action]} className="tool-btn" aria-label={label} title={label}
-          onClick={() => { editorRef.current?.focus(); editorRef.current?.trigger('toolbar', action, null); }}><ComponentIcon name={action} /></button>;
+        return <button type="button" key={action} disabled={!history[action]} className="tool-btn" aria-label={label}
+          onClick={() => { editorRef.current?.focus(); editorRef.current?.trigger('toolbar', action, null); }}>{action === 'undo' ? <Undo2 /> : <Redo2 />}</button>;
       })}
     </div>
     <div className="workbench-monaco" id={id} role="tabpanel" aria-labelledby={`${id}-${file}`} ref={mount} />

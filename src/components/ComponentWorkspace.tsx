@@ -1,11 +1,13 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { Check, GitFork, Plus, RotateCw, X } from 'lucide-react';
 import type { Node } from '@tiptap/pm/model';
 import { componentChoices, componentExports, previewSource, type ArticleComponents } from '../lib/admin/article-components';
 import type { ComponentAction } from '../lib/admin/article-editor';
 import { availableName, draftReference, missingExports, readSettings, starter } from '../lib/admin/component-draft';
+import { isSaveShortcut } from '../lib/admin/shortcuts';
 import { componentProps, type ComponentSource, type Reference } from '../lib/component-markdown';
 import { createComponentHost } from '../lib/component-runtime';
-import { ComponentIcon } from './ComponentToolbar';
+import { ReactMark } from './ReactMark';
 import { EditorDialog, EditorSelect } from './EditorControls';
 import '../styles/component-workspace.css';
 
@@ -64,16 +66,16 @@ export function ComponentWorkspace(props: Props) {
   const [selected, select] = useState<Reference | null | undefined>(initial ?? (choices.size ? undefined : null));
   const [filter, setFilter] = useState('');
   const matches = [...choices].filter(([key, label]) => `${key} ${label}`.toLowerCase().includes(filter.trim().toLowerCase()));
-  if (selected === undefined) return <EditorDialog title="插入 React 组件" onDismiss={cancel}
+  if (selected === undefined) return <EditorDialog title="插入组件" onDismiss={cancel}
     actions={<button type="button" className="btn-secondary" onClick={cancel}>取消</button>}
     onSubmit={event => { event.preventDefault(); event.currentTarget.querySelector<HTMLButtonElement>('.component-choice')?.click(); }}>
-    <button type="button" className="btn-primary" onClick={() => select(null)}>＋ 新建组件</button>
+    <button type="button" className="btn-primary" onClick={() => select(null)}><Plus size="1em" /> 新建组件</button>
     <label>本文组件<input data-initial-focus type="search" placeholder="搜索组件名称或标识" value={filter} onChange={e => setFilter(e.target.value)} /></label>
     <div className="component-choices">
       {matches.map(([key, label]) => {
         const [name, entry] = key.split('/');
         return <button type="button" className="component-choice" key={key} onClick={() => select({ name, query: entry ? `export=${entry}` : '', caption: '' })}>
-          <ComponentIcon /><span>{label}</span>
+          <ReactMark /><span>{label}</span>
         </button>;
       })}
       {!matches.length && <small>没有匹配的组件</small>}
@@ -170,18 +172,18 @@ function Workspace({ library, initial, selected, action, usages, select, cancel,
   return <dialog ref={dialog} className="component-studio" aria-label={initial ? '编辑组件' : selected ? '复用组件' : '新建组件'}
     onCancel={event => { event.preventDefault(); if (discard) setDiscard(false); else if (dirty) setDiscard(true); else cancel(); }}
     onKeyDownCapture={event => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      if (isSaveShortcut(event.nativeEvent)) {
         event.preventDefault(); event.stopPropagation();
         if (!discard) finish();
       }
     }}>
     <header className="studio-header">
-      <div className="studio-title"><ComponentIcon />
+      <div className="studio-title"><ReactMark />
         {independent ? <input aria-label="组件标识" value={name} maxLength={49} spellCheck={false} onChange={e => setName(e.target.value.toLowerCase())} /> : <strong title={name}>{name}</strong>}
       </div>
       <div className="studio-actions">
-        {shared && <button type="button" className="tool-btn studio-fork" onClick={fork} aria-label="创建独立副本" title="创建独立副本">
-          <ComponentIcon name="fork" /><span>创建独立副本</span>
+        {shared && <button type="button" className="tool-btn studio-fork" onClick={fork} aria-label="创建独立副本" data-tooltip="复制为独立组件，单独编辑此处的源码">
+          <GitFork /><span>创建独立副本</span>
         </button>}
         <button type="button" className="tool-btn" onClick={cancel}>取消</button>
         <button type="button" className="btn-primary" disabled={!!problem} onClick={finish}>{!initial && selected ? '插入组件' : '完成'}</button>
@@ -211,7 +213,7 @@ function Workspace({ library, initial, selected, action, usages, select, cancel,
             <button type="button" aria-pressed={!phone} onClick={() => setPhone(false)}>正文</button>
             <button type="button" aria-pressed={phone} onClick={() => setPhone(true)}>手机</button>
           </div>
-          <button type="button" className="tool-btn" aria-label="重新运行" title="重新运行" onClick={() => setReset(reset + 1)}><ComponentIcon name="run" /></button>
+          <button type="button" className="tool-btn" aria-label="重新运行" onClick={() => setReset(reset + 1)}><RotateCw /></button>
         </div>
         <div className="studio-scroll">
           <div className="studio-stage" data-phone={phone}>
@@ -241,18 +243,18 @@ function Workspace({ library, initial, selected, action, usages, select, cancel,
             {rows.map(([key, value], index) => <div className="studio-param" key={index}>
               <input aria-label={`参数名 ${index + 1}`} placeholder="参数名" value={key} onChange={e => setRows(rows.map((row, i) => i === index ? [e.target.value, value] : row))} />
               <input aria-label={`参数值 ${index + 1}`} placeholder="参数值" value={value} onChange={e => setRows(rows.map((row, i) => i === index ? [key, e.target.value] : row))} />
-              <button type="button" className="tool-btn" aria-label={`移除参数 ${index + 1}`} onClick={() => setRows(rows.filter((_, i) => i !== index))}>×</button>
+              <button type="button" className="tool-btn" aria-label={`移除参数 ${index + 1}`} onClick={() => setRows(rows.filter((_, i) => i !== index))}><X /></button>
             </div>)}
             <button type="button" data-add className="tool-btn" disabled={rows.length >= (active === 'default' ? 12 : 11)} onClick={() => {
               setRows([...rows, ['', '']]);
               requestAnimationFrame(() => settings.current?.querySelector<HTMLInputElement>(`[aria-label="参数名 ${rows.length + 1}"]`)?.focus());
-            }}>＋ 添加参数</button>
+            }}><Plus /> 添加参数</button>
             <label>组件描述<input ref={description} value={caption} placeholder="选填" maxLength={200} onChange={e => setCaption(e.target.value)} /></label>
           </div>
         </div>
       </section>
     </div>
-    <footer className={code !== source.code ? 'studio-status is-loading' : 'studio-status'} role="status">{code !== source.code ? '正在更新预览…' : issue || missing.length ? '编译或导出有误' : '✓ 编译通过'}</footer>
+    <footer className={code !== source.code ? 'studio-status is-loading' : 'studio-status'} role="status">{code !== source.code ? '正在更新预览…' : issue || missing.length ? '编译或导出有误' : <><Check size="1em" /> 编译通过</>}</footer>
     {discard && <EditorDialog title="放弃本次修改？" onDismiss={() => setDiscard(false)} onSubmit={e => e.preventDefault()}
       actions={<><button type="button" className="btn-secondary" onClick={() => setDiscard(false)}>继续编辑</button><button type="button" className="btn-danger" onClick={cancel}>放弃修改</button></>}>尚未完成的修改将不会写入文章。</EditorDialog>}
   </dialog>;

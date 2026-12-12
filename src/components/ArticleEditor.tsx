@@ -1,15 +1,23 @@
 import { Fragment, useEffect, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  ArrowLeft, ArrowUpRight, Bold, ChevronDown, CodeXml, CornerDownLeft, Ellipsis, Image, Italic, Link,
+  LinkOff, List, ListChecks, ListIndentDecrease, ListIndentIncrease, ListOrdered, Quote, Redo2, RemoveFormatting,
+  SeparatorHorizontal, Sigma, SquareCode, SquareEqual, SquarePlay, Strikethrough, Table2, TextAlignStart, Undo2,
+  type LucideIcon,
+} from 'lucide-react';
 import { EditorState } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
 import { componentTransaction } from '../lib/admin/component-transaction';
+import { installEditorTooltips } from '../lib/admin/editor-tooltips';
+import { isSaveShortcut } from '../lib/admin/shortcuts';
 import type { Editor } from '@tiptap/core';
-import { applyInsert, createArticleEditor, definitions, editorActions, isHttps, isLocal, prepareInsert, type ComponentAction, type Insert } from '../lib/admin/article-editor';
+import { activeListItem, applyInsert, createArticleEditor, definitions, editorActions, isHttps, isLocal, prepareInsert, type ComponentAction, type Insert } from '../lib/admin/article-editor';
 import { markdownToTiptap, tiptapToMarkdown } from '../lib/editor-markdown';
 import '../styles/prose.css';
 import { EditorDialog, EditorSelect } from './EditorControls';
 import { ArticleComponents } from '../lib/admin/article-components';
 import { markdownLimit, type Reference } from '../lib/component-markdown';
-import { ComponentIcon } from './ComponentToolbar';
+import { ReactMark } from './ReactMark';
 import { MarkdownPreviews } from './MarkdownPreviews';
 import { CoverPreview } from './CoverPreview';
 import { ComponentWorkspace } from './ComponentWorkspace';
@@ -21,43 +29,49 @@ interface Props {
   publicPath?: string;
   version?: string;
 }
-const icons = {
-  bold: 'M6 4h7a4 4 0 0 1 0 8H6zm0 8h8a4 4 0 0 1 0 8H6z',
-  italic: 'M10 4h9M5 20h9M15 4 9 20', strike: 'M4 12h16M7 17c1 2 3 3 6 3 3 0 5-1 5-4 0-2-2-3-5-4S7 10 7 7c0-2 2-4 5-4 2 0 4 1 5 3',
-  code: 'm8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18', link: 'm10 13 4-4m-6 6-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 1 1-1a3 3 0 0 1 4 4l-4 4a3 3 0 0 1-4 0',
-  quote: 'M4 12h6v6H4v-6c0-4 1-6 4-7m6 7h6v6h-6v-6c0-4 1-6 4-7', bulletList: 'M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1',
-  orderedList: 'M10 7h10m-10 10h10M4 4h1v6m-2 0h4m-4 5c0-2 4-2 4 0 0 1-4 3-4 5h4', taskList: 'm3 6 2 2 3-4m-5 12 2 2 3-4m3-7h10m-10 10h10',
-  undo: 'm8 5-5 5 5 5m-5-5h11a5 5 0 0 1 0 10', redo: 'm16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10',
-  meta: 'M4 7h16M4 12h16M4 17h10',
-  image: 'M4 4h16v16H4zM4 16l5-5 5 5 2-2 4 4M15 8h.1',
-  codeBlock: 'M4 4h16v16H4zM4 8h16m-9 3-3 3 3 3m3-6 3 3-3 3',
-  table: 'M4 5h16v14H4zM4 10h16M4 14h16M10 10v9m5-9v9',
-  divider: 'M4 12h16M7 6h10M7 18h10',
-  video: 'M4 5h16v14H4zM10 9l5 3-5 3z',
-  formula: 'M16 4h-3c-2 0-3 2-3 4l-1 8c0 2-1 4-3 4H4m3-9h9m0 4 4 5m0-5-4 5',
-  equation: 'M4 5h16v14H4zM8 10h8m-8 4h8',
-  plus: 'M12 5v14M5 12h14', down: 'm6 9 6 6 6-6',
+type Command = Insert | keyof ReturnType<typeof editorActions>;
+const shortcuts: Partial<Record<Command, string>> = {
+  bold: 'Mod+B', italic: 'Mod+I', strike: 'Shift+Mod+S', code: 'Mod+E', quote: 'Shift+Mod+B',
+  orderedList: 'Shift+Mod+7', bulletList: 'Shift+Mod+8', taskList: 'Shift+Mod+9',
+  indent: 'Tab', outdent: 'Shift+Tab', hardBreak: 'Shift+Enter', undo: 'Mod+Z', redo: 'Shift+Mod+Z',
 };
-const formatGroups = [
-  [['bold', '加粗'], ['italic', '斜体'], ['strike', '删除线'], ['code', '行内代码'], ['link', '添加链接']],
-  [['quote', '引用'], ['bulletList', '无序列表'], ['orderedList', '有序列表'], ['taskList', '任务列表']],
+const tooltips: Partial<Record<Command, string>> = {
+  image: '通过图片地址插入图片', component: '新建或复用 React 组件', table: '插入 3 行 3 列的表格',
+  clearFormat: '清除选中文字的格式，保留链接', unlink: '移除链接，保留文字',
+  addRowBefore: '在当前行上方插入一行', addRowAfter: '在当前行下方插入一行',
+  addColumnBefore: '在当前列左侧插入一列', addColumnAfter: '在当前列右侧插入一列',
+  deleteRow: '删除选中的行', deleteColumn: '删除选中的列', deleteTable: '删除整张表格',
+};
+type Tool = readonly [Command, string, LucideIcon];
+const textTools = [
+  ['bold', '加粗', Bold], ['italic', '斜体', Italic], ['strike', '删除线', Strikethrough],
+  ['code', '行内代码', CodeXml], ['link', '添加链接', Link],
 ] as const;
-const inserts = [
-  [['codeBlock', '代码块'], ['table', '表格'], ['divider', '分隔线']],
-  [['video', '视频'], ['formula', '行内公式'], ['equation', '公式块']],
+const blockTools = [
+  ['quote', '引用', Quote], ['bulletList', '无序列表', List], ['orderedList', '有序列表', ListOrdered], ['taskList', '任务列表', ListChecks],
 ] as const;
-const tableActions = [['addRowAfter', '添加行'], ['addColumnAfter', '添加列'], ['deleteRow', '删除行'], ['deleteColumn', '删除列'], ['deleteTable', '删除表格']] as const;
-const levels = [1, 2, 3] as const;
+const formatTools = [['unlink', '取消链接', LinkOff], ['clearFormat', '清除文字格式', RemoveFormatting]] as const;
+const listTools = [['outdent', '减少列表缩进', ListIndentDecrease], ['indent', '增加列表缩进', ListIndentIncrease]] as const;
+const quickInserts = [['codeBlock', '插入代码块', SquareCode], ['table', '插入表格', Table2]] as const;
+const insertTools = [
+  ['video', '插入视频', SquarePlay], ['formula', '插入行内公式', Sigma], ['equation', '插入公式块', SquareEqual],
+  ['divider', '插入分隔线', SeparatorHorizontal], ['hardBreak', '段内换行', CornerDownLeft],
+] as const;
+const tableActions = [
+  ['addRowBefore', '上方插入行'], ['addRowAfter', '下方插入行'], ['addColumnBefore', '左侧插入列'], ['addColumnAfter', '右侧插入列'],
+  ['deleteRow', '删除行'], ['deleteColumn', '删除列'], ['deleteTable', '删除表格'],
+] as const;
+const levels = [1, 2, 3, 4, 5, 6] as const;
 type Panel = ReturnType<typeof prepareInsert> & { action?: ComponentAction };
-
-function Icon({ name }: { name: keyof typeof icons }) {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>;
-}
 
 function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel) => void }) {
   const more = useRef<HTMLDetailsElement>(null);
+  const [wide, setWide] = useState(() => matchMedia('(min-width: 1100px)').matches);
   const [, refresh] = useReducer(count => count + 1, 0);
   useEffect(() => {
+    const layout = matchMedia('(min-width: 1100px)');
+    const resize = () => setWide(layout.matches);
+    layout.addEventListener('change', resize);
     const menu = more.current!;
     const dismiss = (event: PointerEvent) => {
       if (menu.open && !event.composedPath().includes(menu)) menu.open = false;
@@ -65,6 +79,7 @@ function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel
     document.addEventListener('pointerdown', dismiss);
     editor.on('transaction', refresh);
     return () => {
+      layout.removeEventListener('change', resize);
       document.removeEventListener('pointerdown', dismiss);
       editor.off('transaction', refresh);
     };
@@ -72,9 +87,22 @@ function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel
 
   const actions = editorActions(editor);
   const level = levels.find(level => editor.isActive('heading', { level }));
-  function command(action: Insert | keyof typeof actions) {
+  const item = activeListItem(editor);
+  const inTable = editor.isActive('table');
+  const unavailable: Partial<Record<Command, string | false>> = {
+    unlink: !editor.isActive('link') && '选中链接后可取消链接', clearFormat: editor.state.selection.empty && '选中文字后可清除格式',
+    outdent: (!item || !editor.can().liftListItem(item)) && '在列表项中可减少缩进',
+    indent: (!item || !editor.can().sinkListItem(item)) && '从第二个列表项起可增加缩进',
+    addRowBefore: editor.isActive('tableHeader') && '表头上方不能插入行', table: inTable && '表格内不能嵌套表格',
+    codeBlock: inTable && '表格内不能插入代码块', hardBreak: inTable && '表格内不能插入段内换行',
+    undo: !editor.can().undo() && '暂无可撤销的操作', redo: !editor.can().redo() && '暂无可重做的操作',
+  };
+  function command(action: Command) {
     return {
       'data-command': action,
+      'data-tooltip': unavailable[action] || tooltips[action],
+      'data-shortcut': shortcuts[action],
+      disabled: Boolean(unavailable[action]),
       onClick() {
         more.current!.open = false;
         if (action in actions) actions[action as keyof typeof actions]();
@@ -82,6 +110,18 @@ function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel
       },
     };
   }
+
+  function tool([action, label, Icon]: Tool, menu = false) {
+    return <button key={action} type="button" className="tool-btn" {...command(action)}
+      aria-label={label} aria-haspopup={action in definitions ? 'dialog' : undefined}>
+      <Icon />{menu && label}
+    </button>;
+  }
+  function toggle([action, label, Icon]: Tool) {
+    return <button key={action} type="button" className="tool-btn" {...command(action)} aria-label={label}
+      aria-pressed={editor.isActive(action === 'quote' ? 'blockquote' : action)}><Icon /></button>;
+  }
+  const menuGroups = wide ? [insertTools] : [quickInserts, insertTools, formatTools, listTools];
 
   return <div className="article-edit-controls">
     <div className="editor-toolbar" role="group" aria-label="正文格式">
@@ -92,42 +132,41 @@ function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel
         else chain.setParagraph().run();
       }}>
         <option value="paragraph">正文</option>
-        <option value="h1">一级标题</option>
-        <option value="h2">二级标题</option>
-        <option value="h3">三级标题</option>
+        {levels.map(n => <option key={n} value={`h${n}`} data-short-label={`H${n}`}>{'一二三四五六'[n - 1]}级标题</option>)}
       </EditorSelect>
-      {formatGroups.map(group => <Fragment key={group[0][0]}>
-        <span className="tool-sep" aria-hidden="true" />
-        <div className="tool-group">
-          {group.map(([action, label]) => <button key={action} type="button" className="tool-btn" {...command(action)}
-            aria-label={label} title={label} aria-pressed={editor.isActive(action === 'quote' ? 'blockquote' : action)}><Icon name={action} /></button>)}
-        </div>
-      </Fragment>)}
-      <span className="tool-sep" aria-hidden="true" />
-      <div className="tool-group">
-        <button type="button" className="tool-btn" {...command('image')}><Icon name="image" /> 插入图片</button>
-        <button type="button" className="tool-btn" {...command('component')} aria-haspopup="dialog"><ComponentIcon /> 插入 React 组件</button>
+      <div className="tool-group tool-text">
+        {textTools.map(toggle)}
+        {wide && formatTools.map(entry => tool(entry))}
+      </div>
+      <div className="tool-group tool-block">
+        {blockTools.map(toggle)}
+        {wide && listTools.map(entry => tool(entry))}
+      </div>
+      {wide && <div className="tool-group">{quickInserts.map(entry => tool(entry))}</div>}
+      <div className="tool-group tool-insert">
+        <button type="button" className="tool-btn" {...command('image')} aria-haspopup="dialog"><Image />插入图片</button>
+        <button type="button" className="tool-btn" {...command('component')} aria-haspopup="dialog"><ReactMark />插入组件</button>
         <details ref={more} className="editor-more" onKeyDown={event => {
           if (event.key !== 'Escape' || !event.currentTarget.open) return;
           event.preventDefault();
           event.currentTarget.open = false;
           event.currentTarget.querySelector('summary')?.focus();
         }}>
-          <summary className="tool-btn"><Icon name="plus" /> 插入内容 <Icon name="down" /></summary>
+          <summary className="tool-btn" data-tooltip="查看其他编辑和插入操作"><Ellipsis />更多操作<ChevronDown /></summary>
           <div className="editor-more-menu">
-            {inserts.map((group, index) => <Fragment key={group[0][0]}>
+            {menuGroups.map((group, index) => <Fragment key={group[0][0]}>
               {index > 0 && <span className="editor-menu-sep" aria-hidden="true" />}
-              {group.map(([action, label]) => <button key={action} type="button" className="tool-btn" {...command(action)}><Icon name={action} /> {label}</button>)}
+              {group.map(entry => tool(entry, true))}
             </Fragment>)}
           </div>
         </details>
       </div>
       <div className="tool-group tool-end">
-        <button type="button" className="tool-btn" {...command('undo')} disabled={!editor.can().undo()} aria-label="撤销" title="撤销"><Icon name="undo" /></button>
-        <button type="button" className="tool-btn" {...command('redo')} disabled={!editor.can().redo()} aria-label="重做" title="重做"><Icon name="redo" /></button>
+        <button type="button" className="tool-btn" {...command('undo')} aria-label="撤销"><Undo2 /></button>
+        <button type="button" className="tool-btn" {...command('redo')} aria-label="重做"><Redo2 /></button>
       </div>
     </div>
-    {editor.isActive('table') && <div className="editor-actions editor-table-tools" role="group" aria-label="编辑表格">
+    {inTable && <div className="editor-actions editor-table-tools" role="group" aria-label="编辑表格">
       {tableActions.map(([action, label]) => <button key={action} type="button" className={action === 'deleteTable' ? 'tool-btn tool-danger' : 'tool-btn'} {...command(action)}>{label}</button>)}
     </div>}
   </div>;
@@ -185,6 +224,7 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
   const [meta, setMeta] = useState({ slug: values.slug, summary: values.summary, tags: values.tags, cover: values.cover });
   const cover = meta.cover.trim();
 
+  useEffect(installEditorTooltips, []);
   useLayoutEffect(() => {
     const body = library.load(original.current);
     initialized.current = body !== undefined;
@@ -232,7 +272,7 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
     setError('');
   }
   function requestSave(event: KeyboardEvent) {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+    if (isSaveShortcut(event.nativeEvent)) {
       event.preventDefault();
       form.current!.requestSubmit();
     }
@@ -266,11 +306,11 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
       {Object.entries(meta).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <header className="workbench-heading">
         <div>
-          <a href="/admin" className="text-link"><span aria-hidden="true">←</span> 返回写作后台</a>
+          <a href="/admin" className="text-link"><ArrowLeft size="1em" /> 返回写作后台</a>
           <h1>{draftPath ? '编辑文章' : '新建文章'}</h1>
         </div>
         <div className="editor-actions">
-          {publicPath && <a className="text-link" href={publicPath}>查看线上版本 <span aria-hidden="true">↗</span></a>}
+          {publicPath && <a className="text-link" href={publicPath}>查看线上版本 <ArrowUpRight size="1em" /></a>}
           {draftPath && <a className="btn-secondary btn-sm" href={draftPath + '/preview'}>预览已保存草稿</a>}
           <button className="btn-primary btn-sm" type="submit" data-pending-label="保存中…">保存草稿并预览</button>
         </div>
@@ -280,7 +320,7 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
         <div className="article-editor-top">
           <input className="article-editor-title" name="title" defaultValue={values.title} required maxLength={200} aria-label="文章标题" placeholder="输入文章标题…" />
           <div className="article-meta-bar">
-            <button type="button" className="btn-secondary btn-sm" aria-haspopup="dialog" data-meta-open onClick={() => setMetaOpen(true)}><Icon name="meta" /> 编辑文章信息</button>
+            <button type="button" className="btn-secondary btn-sm" aria-haspopup="dialog" data-meta-open onClick={() => setMetaOpen(true)}><TextAlignStart /> 编辑文章信息</button>
             <span className="article-meta-summary text-[0.875rem] text-label-3">{[meta.slug.trim() || '未设置文章路径', meta.tags.trim()].filter(Boolean).join(' · ')}</span>
             <div className="ui-segmented ms-auto" role="group" aria-label="正文编辑模式">
               <button type="button" aria-pressed={visual} onClick={() => switchMode(true)}>可视化编辑</button>

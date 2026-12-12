@@ -76,9 +76,8 @@ html:has(.component-studio[open]) { overflow: hidden; }
 .studio-settings label, .studio-select-field > span { color: var(--label-2); }
 .studio-select-field .ui-select-trigger, .studio-settings input { background: var(--bg-cell); }
 .studio-param { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 0.45rem; }
-.studio-param button { font-size: 1.3rem; line-height: 1; }
 .studio-settings [data-add] { justify-self: start; margin-left: -0.45rem; }
-.studio-status { padding: 0.55rem 1.125rem; color: var(--label-2); font: 500 0.8125rem/1.4 var(--sans); overflow-wrap: anywhere; max-height: 15%; overflow-y: auto; }
+.studio-status { display: flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1.125rem; color: var(--label-2); font: 500 0.8125rem/1.4 var(--sans); overflow-wrap: anywhere; max-height: 15%; overflow-y: auto; }
 .component-studio .studio-mobile { display: none; }
 @media (min-width: 900px) {
   .component-choice { min-height: 34px; padding-block: 0.25rem; font-size: var(--admin-control-font); }
@@ -109,5 +108,4 @@ html:has(.component-studio[open]) { overflow: hidden; }
 @layer admin-editors {
 .component-code .load-status { flex: 1; align-content: center; padding: 1rem; --activity-size: 1.5rem; }
 .studio-status.is-loading { --activity-size: 0.875rem; }
-.studio-status.is-loading::before { margin-inline-end: 0.4rem; }
 }

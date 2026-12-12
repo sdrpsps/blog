@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { enhanceSelect, type PopupSelectController } from '../lib/admin/popup-select';
 import '../styles/admin-editors.css';
 
@@ -28,7 +29,7 @@ export function EditorDialog({ title, actions, children, onDismiss, open = true,
       <header className="editor-dialog-head">
         <h2 id={titleId}>{title}</h2>
         <button type="button" className="tool-btn dialog-close" onClick={onDismiss} aria-label="关闭">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          <X />
         </button>
       </header>
       <div className="editor-dialog-body">{children}</div>

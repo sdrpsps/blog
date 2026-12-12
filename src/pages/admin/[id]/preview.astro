@@ -1,4 +1,6 @@
 ---
+import ArrowLeft from '@lucide/astro/icons/arrow-left';
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
 import { env } from 'cloudflare:workers';
 import Layout from '../../../layouts/Layout.astro';
 import ArticleBody from '../../../components/ArticleBody.astro';
@@ -44,7 +46,7 @@ if (Astro.request.method === 'POST') {
       {errorMessage && <p class="form-error m-0 basis-full" role="alert">{errorMessage}</p>}
       {diagnostics.map(d => <p class:list={['m-0 basis-full', { 'form-error': d.severity === 'error' }]}>第 {d.line} 行 {d.name} · {d.message}</p>)}
       <div class="flex flex-wrap items-center gap-x-[0.8rem] gap-y-2">
-        <a href={draftPath} class="text-link"><span aria-hidden="true">←</span> 返回编辑</a>
+        <a href={draftPath} class="text-link"><ArrowLeft size="1em" /> 返回编辑</a>
         <span class:list={["status-badge", oldVersion ? "status-pending" : "status-draft"]}>{oldVersion ? '历史版本预览' : '草稿预览'}</span>
       </div>
       <div class="ms-auto flex flex-wrap items-center gap-x-[0.8rem] gap-y-2">
@@ -53,7 +55,7 @@ if (Astro.request.method === 'POST') {
           <input type="hidden" name="version" value={version.version} />
           <input type="hidden" name="current" value={draft.publicVersion ?? ''} />
           <button disabled={diagnostics.some(d => d.severity === 'error')} class="btn-primary btn-sm" type="submit" name="action" data-pending-label={oldVersion ? '恢复中…' : '发布中…'} value={oldVersion ? 'restore' : 'publish'}>
-            {oldVersion ? '恢复并公开此版本' : draft.publicVersion ? '发布草稿更新' : draft.publishedAt ? '重新发布文章' : '首次发布文章'} <span aria-hidden="true">↗</span>
+            {oldVersion ? '恢复并公开此版本' : draft.publicVersion ? '发布草稿更新' : draft.publishedAt ? '重新发布文章' : '首次发布文章'} <ArrowUpRight size="1em" />
           </button>
         </form>}
       </div>

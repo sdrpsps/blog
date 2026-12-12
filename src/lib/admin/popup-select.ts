@@ -1,3 +1,5 @@
+import { Check, ChevronsUpDown, createElement, Search, type IconNode } from 'lucide';
+
 export interface PopupSelectOptions {
   variant?: 'default' | 'toolbar';
   searchable?: boolean;
@@ -14,7 +16,7 @@ export interface PopupSelectController {
 }
 
 let nextId = 0;
-const icon = (path: string) => `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+const icon = (node: IconNode) => createElement(node, { width: 14, height: 14, 'aria-hidden': 'true' });
 
 export function enhanceSelect(select: HTMLSelectElement, options: PopupSelectOptions = {}): PopupSelectController {
   const name = select.getAttribute('aria-label') ?? '选择选项';
@@ -24,10 +26,11 @@ export function enhanceSelect(select: HTMLSelectElement, options: PopupSelectOpt
   const trigger = document.createElement('button');
   trigger.type = 'button';
   trigger.className = 'ui-select-trigger';
+  if (options.variant === 'toolbar') trigger.dataset.tooltip = '切换正文或标题层级';
   trigger.setAttribute('aria-haspopup', 'listbox');
   const value = document.createElement('span');
   trigger.appendChild(value);
-  trigger.insertAdjacentHTML('beforeend', icon('m5 6 3-3 3 3m-6 4 3 3 3-3'));
+  trigger.appendChild(icon(ChevronsUpDown));
   const menu = document.createElement('div');
   menu.className = 'ui-select-menu';
   menu.hidden = true;
@@ -50,7 +53,7 @@ export function enhanceSelect(select: HTMLSelectElement, options: PopupSelectOpt
     search.setAttribute('aria-label', search.placeholder);
     const field = document.createElement('div');
     field.className = 'ui-select-search';
-    field.innerHTML = icon('M11 11l3 3M12 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z');
+    field.appendChild(icon(Search));
     field.appendChild(search);
     menu.appendChild(field);
   }
@@ -65,7 +68,10 @@ export function enhanceSelect(select: HTMLSelectElement, options: PopupSelectOpt
   let activeEvents: AbortController | undefined;
 
   function sync() {
-    value.textContent = select.selectedOptions[0]?.label ?? '请选择';
+    const selected = select.selectedOptions[0];
+    value.textContent = selected?.label ?? '请选择';
+    if (selected?.dataset.shortLabel) value.dataset.shortLabel = selected.dataset.shortLabel;
+    else delete value.dataset.shortLabel;
     trigger.setAttribute('aria-label', `${name}：${value.textContent}`);
     trigger.setAttribute('aria-expanded', String(!menu.hidden));
     trigger.disabled = select.disabled;
@@ -98,7 +104,6 @@ export function enhanceSelect(select: HTMLSelectElement, options: PopupSelectOpt
       button.className = 'ui-select-option';
       button.setAttribute('role', 'option');
       button.setAttribute('aria-selected', String(option.selected));
-      button.innerHTML = icon('m3 8 3 3 7-7');
       const label = document.createElement('span');
       const split = options.searchable ? option.label.lastIndexOf(' · ') : -1;
       label.textContent = split < 0 ? option.label : option.label.slice(0, split);
@@ -108,6 +113,7 @@ export function enhanceSelect(select: HTMLSelectElement, options: PopupSelectOpt
         sub.textContent = option.label.slice(split + 3);
         label.appendChild(sub);
       }
+      button.appendChild(icon(Check));
       button.appendChild(label);
       button.onclick = () => choose(index);
       entries.push({ button, index });

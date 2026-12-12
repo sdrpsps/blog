@@ -1,4 +1,5 @@
 ---
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
 import { formatDay, postPath, type PublicPost } from '../lib/blog';
 interface Props { post: PublicPost; heading?: 'h2' | 'h3'; }
 const { post, heading: Heading = 'h3' } = Astro.props;
@@ -15,7 +16,7 @@ const tags = post.tags;
   </div>}
   <div class="col-start-2 row-span-2 row-start-1 grid max-w-24 justify-items-end justify-self-end gap-[0.45rem] desktop:col-start-4 desktop:row-span-1 desktop:flex desktop:max-w-none desktop:items-center desktop:gap-3.5">
     {post.cover && <img class="h-[54px] w-[72px] rounded-ui-sm border border-separator object-cover desktop:flex-none" src={post.cover} alt="" width="72" height="54" loading="lazy" decoding="async" />}
-    <span class="row-arrow motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)] motion-safe:group-hover:translate-x-[3px] motion-safe:group-hover:-translate-y-[3px] motion-safe:group-focus-visible:translate-x-[3px] motion-safe:group-focus-visible:-translate-y-[3px]" aria-hidden="true">↗</span>
+    <ArrowUpRight class="row-arrow" size="1.125rem" />
   </div>
 </a>
 

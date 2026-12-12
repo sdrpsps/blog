@@ -25,7 +25,7 @@ export const definitions: Record<Insert, { label: string; node?: string; fields:
   link: { label: '链接', fields: [{ key: 'href', label: '链接地址', placeholder: 'https://…', max: 2048 }, { key: 'label', label: '链接文字', max: 200 }] },
   image: { label: '图片', node: 'image', fields: [{ key: 'src', label: '图片地址', placeholder: 'https://… 或 /…', max: 2048 }, { key: 'alt', label: '替代文字', max: 200 }] },
   video: { label: '视频', node: 'videoBlock', fields: [{ key: 'src', label: '视频地址', placeholder: 'https://…', max: 2048 }, { key: 'caption', label: '说明', max: 200 }] },
-  component: { label: 'React 组件', node: 'componentBlock', fields: [{ key: 'name', label: '组件' }, { key: 'caption', label: '组件描述', max: 200 }, { key: 'query', label: '引用参数', placeholder: 'text=ABCD', max: 1000 }] },
+  component: { label: '组件', node: 'componentBlock', fields: [{ key: 'name', label: '组件' }, { key: 'caption', label: '组件描述', max: 200 }, { key: 'query', label: '引用参数', placeholder: 'text=ABCD', max: 1000 }] },
   formula: { label: '行内公式', node: 'inlineMath', fields: [{ key: 'latex', label: 'LaTeX', max: 4000 }] },
   equation: { label: '公式块', node: 'blockMath', fields: [{ key: 'latex', label: 'LaTeX', max: 8000 }] },
   codeBlock: { label: '代码块', node: 'codeBlock', fields: [{ key: 'language', label: '语言', placeholder: 'typescript', max: 50 }] },
@@ -205,14 +205,29 @@ export function applyInsert(editor: Editor, { kind, attrs, position, selection }
   }
 }
 
+export function activeListItem(editor: Editor) {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    const name = $from.node(depth).type.name;
+    if (name === 'listItem' || name === 'taskItem') return name;
+  }
+}
+
 export function editorActions(editor: Editor) {
+  const item = activeListItem(editor);
   return {
     bold: () => editor.chain().focus().toggleBold().run(), italic: () => editor.chain().focus().toggleItalic().run(),
     strike: () => editor.chain().focus().toggleStrike().run(), code: () => editor.chain().focus().toggleCode().run(),
     quote: () => editor.chain().focus().toggleBlockquote().run(), bulletList: () => editor.chain().focus().toggleBulletList().run(),
     orderedList: () => editor.chain().focus().toggleOrderedList().run(), taskList: () => editor.chain().focus().toggleTaskList().run(),
+    clearFormat: () => editor.chain().focus().unsetBold().unsetItalic().unsetStrike().unsetCode().unsetUnderline().run(),
+    unlink: () => editor.chain().focus().extendMarkRange('link').unsetLink().run(),
+    indent: () => item && editor.chain().focus().sinkListItem(item).run(),
+    outdent: () => item && editor.chain().focus().liftListItem(item).run(),
+    hardBreak: () => editor.chain().focus().setHardBreak().run(),
     divider: () => editor.chain().focus().setHorizontalRule().run(), undo: () => editor.chain().focus().undo().run(), redo: () => editor.chain().focus().redo().run(),
     table: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+    addRowBefore: () => editor.chain().focus().addRowBefore().run(), addColumnBefore: () => editor.chain().focus().addColumnBefore().run(),
     addRowAfter: () => editor.chain().focus().addRowAfter().run(), addColumnAfter: () => editor.chain().focus().addColumnAfter().run(),
     deleteRow: () => editor.chain().focus().deleteRow().run(), deleteColumn: () => editor.chain().focus().deleteColumn().run(),
     deleteTable: () => editor.chain().focus().deleteTable().run(),

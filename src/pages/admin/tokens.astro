@@ -1,4 +1,5 @@
 ---
+import ArrowLeft from '@lucide/astro/icons/arrow-left';
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import { adminProblem, assertFormOrigin } from '../../lib/admin';
@@ -42,7 +43,7 @@ const tokens = await listAgentTokens(env.DB);
 ---
 <Layout title="Agent 令牌" privatePage>
   <main id="main" class="shell inner max-w-[48rem]">
-    <a href="/admin" class="text-link -ms-[0.55rem]"><span aria-hidden="true">←</span> 返回写作后台</a>
+    <a href="/admin" class="text-link -ms-[0.55rem]"><ArrowLeft size="1em" /> 返回写作后台</a>
     <header class="page-heading"><h1>Agent 令牌</h1></header>
 
     {created && <section class="draft-form mb-4 min-w-0 rounded-ui-lg border border-separator bg-cell motion-safe:transition-[background-color,color] motion-safe:duration-[0.32s] motion-safe:ease-[var(--ease-structure)]" aria-labelledby="token-reveal-title">

@@ -1,8 +1,10 @@
 <script>
+  import { isSaveShortcut } from '../lib/admin/shortcuts';
+
   // Keep native POST navigation, including the submitter's name/value and server validation.
   let reset: (() => void) | undefined;
   document.addEventListener('keydown', event => {
-    if (reset && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+    if (reset && isSaveShortcut(event)) {
       event.preventDefault();
       event.stopPropagation();
     }

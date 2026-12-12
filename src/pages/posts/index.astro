@@ -1,4 +1,5 @@
 ---
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ArticleListItem from '../../components/ArticleListItem.astro';
@@ -28,7 +29,7 @@ const breadcrumb = buildBreadcrumbJsonLd(site, [{ name: '首页', path: '/' }, {
       {posts.map(post => <ArticleListItem post={post} heading="h2" />)}
     </div> : <div class="empty">
       <p>{tag ? '没有匹配此标签的文章。' : '还没有公开文章。'}</p>
-      {tag && <a class="text-link" href="/posts">查看全部文章 <span aria-hidden="true">↗</span></a>}
+      {tag && <a class="text-link" href="/posts">查看全部文章 <ArrowUpRight size="1em" /></a>}
     </div>}
   </main>
 </Layout>
