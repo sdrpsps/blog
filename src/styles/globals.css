@@ -284,8 +284,8 @@ img, video { display: block; max-width: 100%; height: auto; }
 }
 .is-loading::before {
   content: ''; display: inline-block; flex: none; vertical-align: -0.18em;
-  width: var(--activity-size, 1.125rem); aspect-ratio: 1;
-  background: currentColor; mask: url('/activity.svg') center / contain no-repeat;
+  width: var(--activity-size, 1.125rem); height: var(--activity-size, 1.125rem);
+  background: currentColor; mask: url('./activity.svg?inline') center / contain no-repeat;
 }
 @media (prefers-reduced-motion: no-preference) {
   .is-loading::before { animation: activity-cycle 0.9s steps(8) infinite; }

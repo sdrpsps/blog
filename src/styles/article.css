@@ -397,5 +397,6 @@
 
 @layer components {
 .comments-card [data-comments][aria-busy] { height: 0; overflow: hidden; visibility: hidden; }
-.comments-card .load-status { min-height: 150px; }
+:is(.comments-card, .component-slot) > .load-status { min-height: 150px; }
+:is(.comments-card, .component-slot) > .load-status:has(> button) { flex-flow: column nowrap; text-align: center; }
 }
