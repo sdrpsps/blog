@@ -1,5 +1,3 @@
--- Stage the verified snapshot with scripts/migrate-components.mjs before applying
--- this migration to a populated database. Fresh installations need no staging.
 CREATE TABLE IF NOT EXISTS component_stage (
   kind TEXT NOT NULL, id TEXT NOT NULL, original TEXT NOT NULL,
   markdown TEXT NOT NULL, build TEXT NOT NULL, PRIMARY KEY(kind, id)

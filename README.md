@@ -20,35 +20,6 @@ pnpm dev
 
 文章、草稿与组件保存在 D1，不提交到 Git。恢复内容时使用私有备份。已有数据库升级前先备份并暂停后台和 Agent 写入，再应用增量迁移并发布新版 Worker。
 
-### 旧站一次性升级到 0003
-
-空库直接执行迁移。已有内容的库先停写并备份，确认构建正常。用私有导出在内存中演练，脚本会检查所有修订、引用、编译、发布事件、外键与指针。BPE 旧导出从已核对的历史样例还原。下面示例用于本地。暂存 SQL 也含私有内容，不能提交。
-
-```sh
-mkdir -p .wrangler/backups
-pnpm exec wrangler d1 export DB --local --output .wrangler/backups/before.sql
-node scripts/migrate-components.mjs .wrangler/backups/before.sql .wrangler/backups/stage.sql
-pnpm exec wrangler d1 execute DB --local --file .wrangler/backups/stage.sql
-pnpm exec wrangler d1 migrations apply DB --local
-```
-
-迁移会核对暂存数据与原库。若核对失败，请重新备份和演练。旧后台页面请重新载入再编辑。回滚需同时恢复备份和旧 Worker。
-
-**生产首次升级**须安排维护窗口，暂停写入，保留旧 Worker 版本，先构建并上传待切换的版本。脚本生成的专用配置只包含 0002，应用后保留旧表，待新 Worker 验证通过再用默认配置应用 0003。后续正常发布沿用 `pnpm deploy`。
-
-```sh
-pnpm build
-pnpm exec wrangler versions upload --keep-vars
-# 将上传回执里的版本号赋给 VERSION_ID，切换前确认没有其他新部署。
-pnpm exec wrangler d1 export DB --remote --output .wrangler/backups/live-before.sql
-node scripts/migrate-components.mjs .wrangler/backups/live-before.sql .wrangler/backups/live-stage.sql
-pnpm exec wrangler d1 execute DB --remote --file .wrangler/backups/live-stage.sql
-pnpm exec wrangler d1 migrations apply DB --remote --config .wrangler/backups/live-stage/wrangler.json
-pnpm exec wrangler versions deploy "${VERSION_ID:?}@100%"
-# 核对正文、交互、历史版本与新接口通过后才执行清理。
-pnpm db:remote
-```
-
 ## 接入 Agent
 
 在写作后台打开「管理令牌」（`/admin/tokens`），输入 Agent 标识并生成 Bearer Token。原文只在创建时显示一次。现有令牌同样可以接入两套入口，能读全站的公开版本、未发布稿件和组件源码，也能修改站主写的草稿。请只把令牌交给你信任的 Agent。吊销会立即停止该令牌后续访问，已保存的内容保留。

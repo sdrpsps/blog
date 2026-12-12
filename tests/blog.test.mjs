@@ -11,7 +11,6 @@ import { authenticateAgentToken, createAgentToken, createAgentTokenSchema, listA
 import { compileModule, compileComponents } from '../src/lib/component-compiler.ts';
 import { executeModule, resolveExport } from '../src/lib/component-runtime.ts';
 import { parseComponents, writeSource, readSource } from '../src/lib/component-markdown.ts';
-import { convertRevision, rehearse } from '../scripts/migrate-components.mjs';
 import { parse as parseYaml } from 'yaml';
 import { BlogError, createDraft, extractExcerpt, getDraft, getPublic, getPublishedRevision, history, listDrafts, changePublication, updateDraft } from '../src/lib/blog.ts';
 
@@ -457,28 +456,11 @@ test('component picker distinguishes named exports, skips helpers and tracks edi
   assert.deepEqual([...componentChoices(library).keys()], ['demo', 'other/Quiz']);
 });
 
-test('migration protects literal examples, uses historical exports and refuses stale snapshots', () => {
-  const examples = ['`[!widget](demo)`', '> [!widget](demo)', '```md\n[!widget](demo)\n```', '正文 [!widget](demo)'].join('\n\n');
-  const md = examples + '\n\n[!widget: 示例](bpe-demo?export=BpeArticleTraining&value=A%20B)';
-  const result = convertRevision(md, new Map([['bpe-demo', { code: 'export default () => null', css: '' }]]));
-  assert.ok(result.markdown.startsWith(examples + '\n\n[!react-component: 示例](bpe-demo?export=BpeArticleTraining&value=A%20B)'));
-  assert.match(result.markdown, /function BpeArticleTraining/);
-  function legacy() {
-    const { sqlite } = createDb(migrations.slice(0, 2));
-    sqlite.exec(`INSERT INTO widgets VALUES ('demo','title','export default () => null','','me','then','then');
-      INSERT INTO posts (id,slug,owner) VALUES ('post','demo','me');
-      INSERT INTO revisions (id,post_id,title,markdown,actor,created_at) VALUES ('r','post','title','[!widget](demo)','me','then');`);
-    return sqlite;
-  }
-  const db = legacy();
-  const { sql } = rehearse(db);
-  assert.match(db.prepare('SELECT markdown FROM revisions').get().markdown, /tsx react-component=demo/);
-  assert.throws(() => db.prepare('SELECT * FROM widgets'));
-  const stale = legacy();
-  stale.exec(sql);
-  stale.exec("UPDATE widgets SET css='changed'");
-  assert.throws(() => stale.exec(migrations[2]), /CHECK/);
-  assert.equal(stale.prepare('SELECT css FROM widgets').get().css, 'changed');
+test('component migration refuses to discard an unstaged widget', () => {
+  const { sqlite } = createDb(migrations.slice(0, 2));
+  sqlite.exec("INSERT INTO widgets VALUES ('demo','title','export default () => null','','me','then','then')");
+  assert.throws(() => sqlite.exec(migrations[2]), /CHECK constraint failed/);
+  assert.equal(sqlite.prepare('SELECT slug FROM widgets').get().slug, 'demo');
 });
 
 test('non-component exports, dynamic imports and invalid TSX are diagnosed without executing the module', () => {
