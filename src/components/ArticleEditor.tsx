@@ -11,6 +11,7 @@ import { ArticleComponents } from '../lib/admin/article-components';
 import { markdownLimit, type Reference } from '../lib/component-markdown';
 import { ComponentIcon } from './ComponentToolbar';
 import { MarkdownPreviews } from './MarkdownPreviews';
+import { CoverPreview } from './CoverPreview';
 import { ComponentWorkspace } from './ComponentWorkspace';
 
 interface Props {
@@ -173,6 +174,7 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
   const dirty = useRef(false);
   const initialized = useRef(false);
   const [library] = useState(() => new ArticleComponents());
+  const [updatingPreview, setUpdatingPreview] = useState(false);
   const [preview, setPreview] = useState(values.markdown);
   const timer = useRef(0);
   const [editor, setEditor] = useState<Editor>();
@@ -205,6 +207,7 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
   function switchMode(next: boolean) {
     if (next === visual || !editor) return;
     clearTimeout(timer.current);
+    setUpdatingPreview(false);
     if (!next) {
       syncMarkdown();
       setPanel(undefined);
@@ -269,11 +272,11 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
         <div className="editor-actions">
           {publicPath && <a className="text-link" href={publicPath}>查看线上版本 <span aria-hidden="true">↗</span></a>}
           {draftPath && <a className="btn-secondary btn-sm" href={draftPath + '/preview'}>预览已保存草稿</a>}
-          <button className="btn-primary btn-sm" type="submit">保存草稿并预览</button>
+          <button className="btn-primary btn-sm" type="submit" data-pending-label="保存中…">保存草稿并预览</button>
         </div>
       </header>
       {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
-      <div className="min-w-0 rounded-ui-lg border border-separator bg-cell motion-safe:transition-[background-color,color] motion-safe:duration-[0.32s] motion-safe:ease-[var(--ease-structure)]">
+      <div data-editor-content className="min-w-0 rounded-ui-lg border border-separator bg-cell motion-safe:transition-[background-color,color] motion-safe:duration-[0.32s] motion-safe:ease-[var(--ease-structure)]">
         <div className="article-editor-top">
           <input className="article-editor-title" name="title" defaultValue={values.title} required maxLength={200} aria-label="文章标题" placeholder="输入文章标题…" />
           <div className="article-meta-bar">
@@ -291,8 +294,13 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
           <textarea ref={source} name="markdown" hidden={visual} defaultValue={values.markdown} className="markdown-editor" aria-label="Markdown 正文" rows={16} maxLength={markdownLimit} spellCheck={false} placeholder="开始写正文…" onChange={() => {
             setError('');
             clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => setPreview(source.current!.value), 250);
+            setUpdatingPreview(source.current!.value.includes('react-component'));
+            timer.current = window.setTimeout(() => {
+              setPreview(source.current!.value);
+              setUpdatingPreview(false);
+            }, 250);
           }} />
+          {!visual && updatingPreview && <div className="load-status is-loading markdown-progress" role="status">正在更新组件预览…</div>}
           {!visual && <MarkdownPreviews markdown={preview} />}
           {error && <p className="form-error" role="alert">{error}</p>}
         </div>
@@ -308,7 +316,7 @@ export default function ArticleEditor({ values, draftPath, publicPath, version, 
           <label>标签<input {...field('tags')} placeholder="随笔, 旅行" /></label>
           <label>封面地址<input {...field('cover')} maxLength={2048} placeholder="https://… 或 /…" /></label>
         </div>
-        {(isHttps(cover) || isLocal(cover)) && <img className="editor-cover" alt="封面预览" src={cover} />}
+        {(isHttps(cover) || isLocal(cover)) && <CoverPreview key={cover} src={cover} />}
       </div>
     </EditorDialog>
     {editor && panel && (panel.kind === 'component' ? <ComponentWorkspace

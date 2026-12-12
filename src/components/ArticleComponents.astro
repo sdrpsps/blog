@@ -6,19 +6,26 @@ const payload = JSON.stringify(Astro.props.build?.modules ?? {}).replaceAll('<',
 <script is:inline type="application/json" data-article-modules set:html={payload}></script>
 <script>
   import type { ComponentBuild } from '../lib/component-markdown';
+  import { loadRegion } from '../lib/loading';
+  const retryRuntime = import.meta.glob<typeof import('../lib/component-runtime')>('../lib/component-runtime.ts', { query: '?retry' });
   const data = document.querySelector('[data-article-modules]');
   if (data) {
     const modules: ComponentBuild['modules'] = JSON.parse(data.textContent!);
-    async function mount(element: HTMLElement) {
-      try {
-        const { createComponentHost } = await import('../lib/component-runtime');
+    function mount(element: HTMLElement) {
+      loadRegion(element, '交互组件', async (signal, attempt) => {
+        const { createComponentHost } = await (attempt ? retryRuntime['../lib/component-runtime.ts']() : import('../lib/component-runtime'));
+        if (signal.aborted) return;
         const host = createComponentHost(element);
         const name = element.dataset.component!;
         const props = JSON.parse(element.dataset.props!);
         const run = () => host.run(Object.hasOwn(modules, name) ? modules[name] : undefined, props, element.dataset.error);
-        element.parentElement?.querySelector('[data-run]')?.addEventListener('click', run);
+        const button = element.parentElement?.querySelector<HTMLButtonElement>('[data-run]');
+        if (button) {
+          button.disabled = false;
+          button.addEventListener('click', run);
+        }
         run();
-      } catch { element.textContent = '交互组件加载失败，请刷新页面。'; }
+      });
     }
     const observer = 'IntersectionObserver' in window && new IntersectionObserver(entries => {
       for (const entry of entries) if (entry.isIntersecting) {

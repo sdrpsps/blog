@@ -32,6 +32,7 @@
 .prose .prose-details-body > :last-child { margin-bottom: 0; }
 .prose :is(img, video) { margin-inline: auto; max-height: 46rem; border-radius: var(--radius-sm); }
 .prose img { object-fit: contain; }
+.prose img.image-error { color: var(--danger); padding: 0.5rem; background: var(--danger-fill); font-size: 0.875rem; }
 .prose :is(.prose-figure, .media) figcaption { margin: 0.5rem 0 0; color: var(--label-3); font-size: 0.875rem; line-height: 1.55; text-align: center; }
 .component-slot { margin: 1.5rem 0; }
 .component-caption { margin-top: 0.5rem; color: var(--label-3); font-size: 0.875rem; text-align: center; }
@@ -48,3 +49,4 @@
 
 .component-slot [data-component] { min-height: 3rem; }
 .component-slot [data-run] { display: block; margin: 0 0 0.5rem auto; }
+.component-slot:has(> .load-status) [data-component] { min-height: 0; }

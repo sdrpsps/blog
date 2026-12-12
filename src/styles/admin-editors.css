@@ -7,7 +7,7 @@
   width: min(92rem, calc(100% - 2 * clamp(0.75rem, 2vw, 1.5rem)));
   max-width: none;
 }
-.article-editor-form { padding: 0; }
+.article-editor-form { gap: 1.2rem; padding: 0; }
 .workbench-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0.75rem; }
 .workbench-heading > div > .text-link:first-child { margin-inline-start: -0.55rem; }
 .workbench-heading h1 { margin: 0; font: 650 clamp(2.125rem, 1.7rem + 1.4vw, 3rem)/1.18 var(--serif); }
@@ -16,14 +16,13 @@
 .ui-select-default { width: 100%; }
 .ui-select { font-weight: 400; }
 .ui-select-trigger, .ui-select-option {
-  display: flex; align-items: center; gap: 0.55rem; min-width: 44px; min-height: 44px;
-  padding: 0.35rem 0.65rem; border: 1px solid transparent; border-radius: var(--radius-sm);
-  font-size: 0.9375rem; line-height: 1.35; text-align: start;
+  display: flex; align-items: center; gap: 0.55rem; min-width: var(--admin-control-height); min-height: var(--admin-control-height);
+  padding: var(--admin-control-padding); border: 1px solid transparent; border-radius: var(--radius-sm);
+  font-size: var(--admin-control-font); line-height: 1.4; text-align: start;
 }
 .ui-select-trigger { width: 100%; justify-content: space-between; background: var(--bg-elevated); border-color: var(--separator-strong); }
 .ui-select-trigger span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-select-trigger svg, .ui-select-option svg, .ui-select-search svg { flex: none; }
-.ui-select-toolbar .ui-select-trigger { font-size: 0.875rem; }
 .ui-select-trigger:is(:hover, [aria-expanded='true']):not(:disabled) { border-color: var(--accent); }
 .ui-select-trigger:disabled { color: var(--label-3); cursor: not-allowed; }
 .ui-select-menu {
@@ -59,7 +58,7 @@
 .article-editor-top, .article-editor-body { padding: 0.9rem clamp(1rem, 2.2vw, 1.75rem); }
 .article-editor-form input.article-editor-title {
   color: var(--label);
-  padding-inline: 0.15rem;
+  padding: 0.6rem 0.15rem;
   font: 650 clamp(1.75rem, 1.35rem + 2vw, 2.75rem)/1.25 var(--serif);
   background: transparent;
   border-color: transparent;
@@ -123,8 +122,14 @@
 .tool-danger:hover:not(:disabled) { background: var(--danger-fill); }
 .editor-table-tools { padding: 0.5rem 0.65rem; }
 @media (min-width: 900px) {
-  .tool-btn, .ui-select-toolbar .ui-select-trigger, .ui-select-option { min-height: 34px; min-width: 34px; }
-  .ui-segmented button { min-height: 32px; min-width: 32px; }
+  .tool-btn, .ui-select-toolbar .ui-select-trigger, .ui-select-option {
+    min-height: 30px; min-width: 30px; padding: 0.1875rem 0.375rem;
+  }
+  .ui-segmented { padding: 2px; }
+  .ui-segmented button {
+    min-height: 28px; min-width: 28px; padding: 0.1875rem 0.625rem;
+    font-size: 0.8125rem; line-height: 1.4;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .tool-btn, .ui-segmented button, .ui-select-trigger { transition: background-color 150ms var(--ease-feedback), border-color 150ms var(--ease-feedback), transform 120ms var(--ease-feedback); }
@@ -165,18 +170,18 @@
 }
 .editor-dialog-head, .editor-dialog-actions { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem clamp(1rem, 4vw, 1.25rem); }
 .editor-dialog-head { justify-content: space-between; border-bottom: 1px solid var(--separator); }
-.editor-dialog-head h2 { margin: 0; font: 650 1.125rem/1.35 var(--serif); }
+.editor-dialog-head h2 { margin: 0; font: 600 1.0625rem/1.4 var(--sans); }
 .dialog-close { border-radius: var(--radius-pill); color: var(--label-2); }
 .dialog-close:hover { color: var(--label); }
-.editor-dialog-body { display: grid; gap: 0.9rem; padding: 1.1rem clamp(1rem, 4vw, 1.25rem); overflow-y: auto; overscroll-behavior: contain; }
-.editor-dialog-fields { display: grid; gap: 0.9rem; }
-.editor-dialog-fields label { gap: 0.4rem; font-size: 0.875rem; font-weight: 600; color: var(--label-2); }
-.editor-dialog-fields :is(input, textarea) { font-size: 1rem; }
+.editor-dialog-body { display: grid; gap: var(--admin-field-gap); padding: 1.1rem clamp(1rem, 4vw, 1.25rem); overflow-y: auto; overscroll-behavior: contain; }
+.editor-dialog-fields { display: grid; gap: var(--admin-field-gap); }
+.editor-dialog-body label { color: var(--label-2); }
 .editor-dialog-copy { margin: 0; color: var(--label-2); font-size: 0.9375rem; line-height: 1.65; }
 .editor-dialog .form-error { margin: 0; }
 .editor-dialog-actions { justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; border-top: 1px solid var(--separator); background: var(--bg-elevated); border-end-start-radius: calc(var(--radius-lg) - 1px); border-end-end-radius: calc(var(--radius-lg) - 1px); }
 @media (min-width: 900px) {
-  .editor-dialog-fields :is(input, textarea) { min-height: 40px; padding: 0.5rem 0.75rem; font-size: 0.9375rem; }
+  .editor-dialog-head, .editor-dialog-actions { padding-block: 0.5625rem; }
+  .editor-dialog-head h2 { font-size: 1rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .editor-dialog[open] { animation: editor-dialog-in 0.22s var(--ease-structure) both; }
@@ -185,6 +190,8 @@
 .article-editor-form .article-editor-body textarea.markdown-editor {
   display: block;
   min-height: 55dvh;
+  font-size: 1rem;
+  line-height: 1.78;
   padding: 0.5rem 0;
   border: 0;
   background: transparent;
@@ -252,5 +259,23 @@
   .editor-more[open] { flex-basis: 100%; }
   .tool-group:has(.editor-more[open]) { flex: 1 0 100%; }
   .editor-more-menu { position: static; width: 100%; margin-top: 0.35rem; }
+}
+}
+
+@layer admin-editors {
+.markdown-progress { position: sticky; bottom: 1rem; justify-content: start; background: var(--bg-cell); }
+
+.cover-preview { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
+.cover-preview > * { grid-area: 1 / 1; }
+.editor-cover[aria-busy=true] { visibility: hidden; }
+.cover-preview .is-loading { width: min(12rem, 100%); background: var(--bg-elevated); border-radius: var(--radius-sm); }
+@media (prefers-reduced-motion: no-preference) {
+  .studio-status.is-loading::before {
+    animation-delay: 200ms;
+  }
+  .markdown-progress, .cover-preview .is-loading, .component-code .is-loading {
+    animation: feedback-appear 120ms ease-out 200ms backwards;
+  }
+  @keyframes feedback-appear { from { opacity: 0; } }
 }
 }

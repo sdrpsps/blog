@@ -41,21 +41,45 @@ const { repo, repoId, categoryId } = config.giscus;
     </article>
     <section class="comments-card" id="comments" aria-labelledby="comments-title">
       <h2 id="comments-title">评论</h2>
-      <giscus-widget repo={repo} repoid={repoId} categoryid={categoryId} mapping="pathname" strict="0" reactionsenabled="1" emitmetadata="0" inputposition="top" theme="preferred_color_scheme" lang="zh-CN" loading="lazy"></giscus-widget>
+      <template data-comment-template>
+        <giscus-widget repo={repo} repoid={repoId} categoryid={categoryId} mapping="pathname" strict="0" reactionsenabled="1" emitmetadata="0" inputposition="top" theme="preferred_color_scheme" lang="zh-CN"></giscus-widget>
+      </template>
+      <div data-comments></div>
       <noscript><p>启用 JavaScript 后可查看评论。</p></noscript>
     </section>
   </main>
-  <script is:inline type="module">
-    const comments = document.getElementById('comments');
-    if (comments) {
+  <script>
+    import { loadRegion } from '../../lib/loading';
+    const comments = document.querySelector<HTMLElement>('[data-comments]');
+    const template = document.querySelector<HTMLTemplateElement>('[data-comment-template]');
+    function startComments() {
+      if (!comments || !template) return;
+      loadRegion(comments, '评论', async (signal, attempt) => {
+        const url = attempt ? `https://esm.sh/giscus?retry=${attempt}` : 'https://esm.sh/giscus';
+        if (!customElements.get('giscus-widget')) await import(/* @vite-ignore */ url);
+        if (signal.aborted) return;
+        const widget = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        // A cross-origin iframe can fire load even on failure. Wait for Giscus to report its size.
+        await new Promise<void>((resolve, reject) => {
+          window.addEventListener('message', event => {
+            if (event.origin !== 'https://giscus.app' || !event.source ||
+                event.source !== widget.shadowRoot?.querySelector('iframe')?.contentWindow) return;
+            const data = event.data?.giscus;
+            if (data?.error && !String(data.error).includes('Discussion not found')) reject();
+            else if (data?.resizeHeight > 0) resolve();
+          }, { signal });
+          signal.addEventListener('abort', reject, { once: true });
+          comments.replaceChildren(widget);
+        }).catch(error => { widget.remove(); throw error; });
+      });
+    }
+    if (comments && 'IntersectionObserver' in window) {
       const observer = new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting) return;
         observer.disconnect();
-        import('https://esm.sh/giscus').catch(() => {
-          comments.querySelector('giscus-widget').textContent = '暂时无法载入评论。';
-        });
+        startComments();
       }, { rootMargin: '200px' });
       observer.observe(comments);
-    }
+    } else startComments();
   </script>
 </Layout> : <NotFound />}

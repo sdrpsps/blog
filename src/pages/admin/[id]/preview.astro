@@ -52,7 +52,7 @@ if (Astro.request.method === 'POST') {
         {version.version !== draft.publicVersion && <form method="post">
           <input type="hidden" name="version" value={version.version} />
           <input type="hidden" name="current" value={draft.publicVersion ?? ''} />
-          <button disabled={diagnostics.some(d => d.severity === 'error')} class="btn-primary btn-sm" type="submit" name="action" value={oldVersion ? 'restore' : 'publish'}>
+          <button disabled={diagnostics.some(d => d.severity === 'error')} class="btn-primary btn-sm" type="submit" name="action" data-pending-label={oldVersion ? '恢复中…' : '发布中…'} value={oldVersion ? 'restore' : 'publish'}>
             {oldVersion ? '恢复并公开此版本' : draft.publicVersion ? '发布草稿更新' : draft.publishedAt ? '重新发布文章' : '首次发布文章'} <span aria-hidden="true">↗</span>
           </button>
         </form>}

@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
+import EditorLoading from '../../components/EditorLoading.astro';
 import ArticleEditor from '../../components/ArticleEditor';
 import { createDraft } from '../../lib/blog';
 import { adminProblem, assertFormOrigin, draftForm, validateDraftForm } from '../../lib/admin';
@@ -30,7 +31,7 @@ if (Astro.request.method === 'POST') {
 <Layout title="新建文章" privatePage editorPage>
   <main id="main" class="shell inner article-editor-shell">
     <ArticleEditor client:only="react" {values} {errorMessage}>
-      <p slot="fallback" role="status">正在加载文章编辑器…</p>
+      <EditorLoading slot="fallback" />
     </ArticleEditor>
   </main>
 </Layout>

@@ -127,6 +127,21 @@ export function createArticleEditor(surface: HTMLElement, markdown: string, edit
     trailingNode: false,
   });
   const SafeImage = Image.extend({
+    addNodeView() {
+      return ({ node }) => {
+        const image = document.createElement('img');
+        image.alt = node.attrs.alt || '';
+        if (node.attrs.title) image.title = node.attrs.title;
+        image.onerror = () => {
+          image.alt = image.alt || '图片无法载入，请检查地址。';
+          image.title = '图片无法载入，请检查地址。';
+          image.classList.add('image-error');
+        };
+        if (isImageUrl(node.attrs.src ?? '')) image.src = node.attrs.src;
+        // A loading error is visual feedback, never a change to the saved alt text.
+        return { dom: image, ignoreMutation: mutation => mutation.type === 'attributes' };
+      };
+    },
     renderHTML({ HTMLAttributes }) {
       const { src, ...attributes } = HTMLAttributes;
       return ['img', mergeAttributes(attributes, isImageUrl(String(src ?? '')) ? { src } : {})];

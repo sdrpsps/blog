@@ -2,6 +2,7 @@
 import { config } from '../lib/config';
 import { DEFAULT_OG_IMAGE, SITE_LOCALE, resolveAbsoluteUrl, serializeJsonLd, type ArticleSeo, type JsonLdNode } from '../lib/seo';
 import '../styles/globals.css';
+import AdminFeedback from '../components/AdminFeedback.astro';
 
 interface Props {
   title?: string;
@@ -83,6 +84,8 @@ const current = (href: string) => path === href ? 'page' : href !== '/' && path.
       })}
     </nav>
     <slot />
+    <script>import '../lib/page-feedback';</script>
+    {privatePage && <AdminFeedback />}
     <footer class="shell site-footer mt-[clamp(2.5rem,7vw,5rem)] flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-separator pt-3 pb-6 text-[0.875rem] text-label-3">
       <span>© {new Date().getUTCFullYear()} {config.author.name}</span>
       <div class="flex flex-wrap gap-1 [&>a]:inline-flex [&>a]:min-h-11 [&>a]:min-w-11 [&>a]:items-center [&>a]:justify-center [&>a:hover]:underline [&>a:hover]:underline-offset-[0.23em]">

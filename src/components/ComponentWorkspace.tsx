@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import type { Node } from '@tiptap/pm/model';
 import { componentChoices, componentExports, previewSource, type ArticleComponents } from '../lib/admin/article-components';
 import type { ComponentAction } from '../lib/admin/article-editor';
@@ -9,7 +9,32 @@ import { ComponentIcon } from './ComponentToolbar';
 import { EditorDialog, EditorSelect } from './EditorControls';
 import '../styles/component-workspace.css';
 
-const ComponentEditor = lazy(() => import('./ComponentEditor'));
+// Browsers cache failed module imports by URL. Give an explicit retry a distinct entry.
+const retryEditor = import.meta.glob<typeof import('./ComponentEditor')>('./ComponentEditor.tsx', { query: '?retry' });
+function lazyEditor(retry = false) {
+  return lazy(() => new Promise<typeof import('./ComponentEditor')>((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error('载入代码编辑器超时')), 15000);
+    const request = retry ? retryEditor['./ComponentEditor.tsx']() : import('./ComponentEditor');
+    request.then(resolve, reject).finally(() => clearTimeout(timeout));
+  }));
+}
+
+// Keep the article and pending component edits mounted if the Monaco chunk fails.
+class CodePane extends Component<ComponentProps<typeof import('./ComponentEditor').default>> {
+  state = { Editor: lazyEditor(), failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    const { Editor, failed } = this.state;
+    if (failed) return <div className="component-code">
+      <div className="load-status" role="alert">暂时无法载入代码编辑器。
+        <button type="button" className="btn-secondary btn-sm" onClick={() => this.setState({ Editor: lazyEditor(true), failed: false })}>重新载入</button>
+      </div>
+    </div>;
+    return <Suspense fallback={<div className="component-code" aria-busy="true">
+      <div className="load-status is-loading" role="status">正在载入代码编辑器…</div>
+    </div>}><Editor {...this.props} /></Suspense>;
+  }
+}
 
 type Props = {
   library: ArticleComponents;
@@ -169,9 +194,7 @@ function Workspace({ library, initial, selected, action, usages, select, cancel,
       <button type="button" aria-pressed={showPreview} onClick={() => setShowPreview(true)}>预览与设置</button>
     </div>
     <div className="studio-panes" data-preview={showPreview} style={{ gridTemplateColumns: `minmax(0, ${split}fr) 14px minmax(0, ${100 - split}fr)` }}>
-      <Suspense fallback={<div className="component-code" role="status">正在加载代码编辑器…</div>}>
-        {ready && <ComponentEditor initial={base} name={name} autoFocus={!showPreview} selectTemplate={!selected} entry={active} change={setSource} error={issue} />}
-      </Suspense>
+      {ready && <CodePane initial={source} name={name} autoFocus={!showPreview} selectTemplate={!selected} entry={active} change={setSource} error={issue} />}
       <div className="studio-divider" role="separator" aria-label="调整代码区域宽度" aria-orientation="vertical" tabIndex={0}
         aria-valuemin={35} aria-valuemax={65} aria-valuenow={split}
         onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e => {
@@ -229,7 +252,7 @@ function Workspace({ library, initial, selected, action, usages, select, cancel,
         </div>
       </section>
     </div>
-    <footer className="studio-status" role="status">{code !== source.code ? '正在编译…' : issue || missing.length ? '编译或导出有误' : '✓ 编译通过'}</footer>
+    <footer className={code !== source.code ? 'studio-status is-loading' : 'studio-status'} role="status">{code !== source.code ? '正在更新预览…' : issue || missing.length ? '编译或导出有误' : '✓ 编译通过'}</footer>
     {discard && <EditorDialog title="放弃本次修改？" onDismiss={() => setDiscard(false)} onSubmit={e => e.preventDefault()}
       actions={<><button type="button" className="btn-secondary" onClick={() => setDiscard(false)}>继续编辑</button><button type="button" className="btn-danger" onClick={cancel}>放弃修改</button></>}>尚未完成的修改将不会写入文章。</EditorDialog>}
   </dialog>;

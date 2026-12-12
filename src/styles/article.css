@@ -379,3 +379,8 @@
   :is(.article-toc, .article-toc-rail) a { transition: color 150ms var(--ease-feedback), border-color 150ms var(--ease-feedback); }
 }
 }
+
+@layer components {
+.comments-card [data-comments][aria-busy] { height: 0; overflow: hidden; visibility: hidden; }
+.comments-card .load-status { min-height: 150px; }
+}

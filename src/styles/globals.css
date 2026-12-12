@@ -262,3 +262,26 @@ img, video { display: block; max-width: 100%; height: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 }
+
+@layer components {
+.load-status {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 3rem; margin: 0; color: var(--label-2); font: 400 0.875rem/1.45 var(--sans);
+}
+.is-loading::before {
+  content: ''; display: inline-block; flex: none; vertical-align: -0.18em;
+  width: var(--activity-size, 1.125rem); aspect-ratio: 1;
+  background: currentColor; mask: url('/activity.svg') center / contain no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-loading::before { animation: activity-cycle 0.9s steps(8) infinite; }
+  @keyframes activity-cycle { to { transform: rotate(1turn); } }
+}
+.page-wait {
+  position: fixed; z-index: 5; top: calc(env(safe-area-inset-top) + 0.75rem); right: var(--gutter);
+  min-height: 2rem; padding: 0.375rem 0.75rem; pointer-events: none;
+  border: 1px solid var(--separator); border-radius: var(--radius-pill); background: var(--bg-cell);
+  box-shadow: var(--ui-shadow-sm); font-size: 0.8125rem; --activity-size: 0.875rem;
+}
+.post-row img, .featured-note img { background: var(--bg-elevated); }
+}

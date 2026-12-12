@@ -64,7 +64,7 @@ const tokens = await listAgentTokens(env.DB);
         <label>Agent 标识
           <input name="agentId" value={agentId} placeholder="writing-agent" pattern="[a-z0-9][a-z0-9\-]{0,49}" maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" required />
         </label>
-        <button class="btn-primary" type="submit" name="intent" value="create">生成令牌</button>
+        <button class="btn-primary" type="submit" name="intent" value="create" data-pending-label="生成中…">生成令牌</button>
       </div>
     </form>
 
@@ -87,7 +87,7 @@ const tokens = await listAgentTokens(env.DB);
         </div>
         <footer class="editor-dialog-actions">
           <button type="button" class="btn-secondary btn-sm" data-revoke-cancel autofocus>取消</button>
-          <button type="submit" class="btn-danger btn-sm" name="intent" value="revoke">确认吊销</button>
+          <button type="submit" class="btn-danger btn-sm" name="intent" value="revoke" data-pending-label="吊销中…">确认吊销</button>
         </footer>
       </form>
     </dialog>

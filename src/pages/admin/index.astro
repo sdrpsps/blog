@@ -13,7 +13,7 @@ const drafts = await listDrafts(env.DB);
       <div class="flex flex-wrap items-center justify-between gap-3">
         <a class="btn-secondary" href="/admin/tokens">管理令牌</a>
         <a class="btn-primary" href="/admin/new">新建文章 <span aria-hidden="true">＋</span></a>
-        {Astro.locals.owner !== 'local-owner' && <form method="post" action="/auth/logout"><button class="btn-secondary" type="submit">退出登录</button></form>}
+        {Astro.locals.owner !== 'local-owner' && <form method="post" action="/auth/logout"><button class="btn-secondary" type="submit" data-pending-label="退出中…">退出登录</button></form>}
       </div>
     </header>
     {drafts.length > 0 ? <div class="grouped-list">

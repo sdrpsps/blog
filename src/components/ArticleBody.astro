@@ -45,7 +45,7 @@ const { segments, headings } = await renderMarkdown(markdown);
         {segments.map(segment => segment.type === 'html'
           ? <Fragment set:html={segment.html} />
           : <figure class="component-slot">
-              {preview && <button type="button" class="btn-secondary btn-sm" data-run aria-label={`重新运行 ${segment.name}`}>重新运行</button>}
+              {preview && <button type="button" disabled class="btn-secondary btn-sm" data-run aria-label={`重新运行 ${segment.name}`}>重新运行</button>}
               <div data-component={segment.name} data-props={JSON.stringify(segment.props)}
                 data-error={preview ? build?.diagnostics.find(d => d.severity === 'error' && d.name === segment.name)?.message : undefined}>
                 <noscript>开启 JavaScript 后可使用此交互组件。</noscript>

@@ -1,0 +1,47 @@
+---
+// This fallback must render before the editor's own stylesheet and JavaScript arrive.
+---
+<div class="editor-loading" data-editor-loading>
+  <div class="load-status is-loading" role="status">正在载入文章编辑器…</div>
+  <button hidden class="btn-secondary btn-sm" type="button">重新载入</button>
+  <div class="editor-placeholder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+</div>
+<script>
+  function watchEditor(island: HTMLElement) {
+    const fallback = island.querySelector<HTMLElement>('[data-editor-loading]')!;
+    const status = fallback.querySelector<HTMLElement>('[role=status]')!;
+    const retry = fallback.querySelector('button')!;
+    function failed() {
+      clearTimeout(timer);
+      status.classList.remove('is-loading');
+      status.textContent = '暂时无法载入文章编辑器，请检查网络。';
+      retry.hidden = false;
+    }
+    const timer = window.setTimeout(failed, 15000);
+    island.addEventListener('astro:hydration-error', failed, { once: true });
+    island.addEventListener('astro:hydrate', () => clearTimeout(timer), { once: true });
+    retry.onclick = () => {
+      // Reuse the server's original props, even on a validation error after a POST.
+      retry.hidden = true;
+      status.classList.add('is-loading');
+      status.textContent = '正在载入文章编辑器…';
+      const next = island.cloneNode(true) as HTMLElement;
+      const url = new URL(island.getAttribute('component-url')!, document.baseURI);
+      url.searchParams.set('astro-retry', String(Date.now()));
+      next.setAttribute('component-url', url.href);
+      watchEditor(next);
+      island.replaceWith(next);
+    };
+  }
+  const island = document.querySelector('[data-editor-loading]')?.closest<HTMLElement>('astro-island');
+  if (island) watchEditor(island);
+</script>
+<style>
+  .editor-loading { display: grid; gap: 1rem; justify-items: start; }
+  .editor-loading [hidden] { display: none; }
+  .editor-placeholder { display: grid; width: 100%; gap: 1rem; padding: 2rem; border-radius: var(--radius-lg); background: var(--bg-cell); }
+  i { height: 0.875rem; border-radius: var(--radius-sm); background: var(--separator); }
+  i:first-child { width: 42%; height: 2rem; margin-bottom: 1rem; }
+  i:nth-child(2) { height: 2.5rem; margin-bottom: 1rem; }
+  i:last-child { width: 68%; margin-bottom: 25dvh; }
+</style>
