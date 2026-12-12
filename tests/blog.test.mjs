@@ -8,9 +8,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { renderMarkdown } from '../src/lib/markdown.mjs';
 import { buildBlogPostingJsonLd, buildBreadcrumbJsonLd, buildProfilePageJsonLd, buildWebsiteJsonLd, resolveAbsoluteUrl, serializeJsonLd } from '../src/lib/seo.ts';
 import { authenticateAgentToken, createAgentToken, createAgentTokenSchema, listAgentTokens, revokeAgentToken } from '../src/lib/agent-tokens.ts';
-import { compileWidgetModule, executeWidgetModule, resolveWidgetExport } from '../src/lib/widget-compiler.ts';
-import { PreviewParts, separateCompositePreview } from '../src/lib/widget-preview-parts.ts';
-import { deleteWidget, getWidget, getWidgetsBySlugs, listWidgets, saveWidget, serializeWidget, widgetSchema } from '../src/lib/widgets.ts';
+import { compileModule, compileComponents } from '../src/lib/component-compiler.ts';
+import { executeModule, resolveExport } from '../src/lib/component-runtime.ts';
+import { parseComponents, writeSource, readSource } from '../src/lib/component-markdown.ts';
+import { convertRevision, rehearse } from '../scripts/migrate-components.mjs';
+import { parse as parseYaml } from 'yaml';
 import { BlogError, createDraft, extractExcerpt, getDraft, getPublic, getPublishedRevision, history, listDrafts, changePublication, updateDraft } from '../src/lib/blog.ts';
 
 const migrationsDir = new URL('../migrations/', import.meta.url);
@@ -114,34 +116,34 @@ test('custom Markdown tags stay documented across all agent-facing guides', asyn
     'public/skills/learning-notes.md',
     'public/openapi.yaml',
     'src/lib/mcp.ts',
-    'README.md',
+    'README.md', 'AGENTS.md', '.agents/AGENTS.md',
   ];
   const docs = await Promise.all(files.map(async file => ({ file, text: await readFile(file, 'utf8') })));
-  for (const tag of ['[!details:', '[!video:', '[!widget']) {
+  for (const tag of ['[!details:', '[!video:', '[!react-component', 'tsx react-component=', 'css react-component=', '审核', '只读']) {
     for (const { file, text } of docs) {
       assert.ok(text.includes(tag), `${file} is missing documentation for ${tag}`);
     }
   }
 });
 
-test('widget references split standalone Markdown paragraphs without changing heading IDs', async () => {
+test('component references split standalone Markdown paragraphs without changing heading IDs', async () => {
   const markdown = [
-    '## 小标题', '训练前', '[!widget](bpe-training)', '训练后',
-    '## 小标题', '[!widget: 合并示例](bpe-encoding?text=ABCD&__proto__=ignored)', '分词后',
+    '## 小标题', '训练前', '[!react-component](bpe-training)', '训练后',
+    '## 小标题', '[!react-component: 合并示例](bpe-encoding?text=ABCD&__proto__=ignored)', '分词后',
   ].join('\n\n');
   const { segments, headings, html } = await renderMarkdown(markdown);
-  assert.deepEqual(segments.map(segment => segment.type), ['html', 'widget', 'html', 'widget', 'html']);
+  assert.deepEqual(segments.map(segment => segment.type), ['html', 'component', 'html', 'component', 'html']);
   assert.match(segments[0].html, /训练前/);
-  assert.deepEqual(segments[1], { type: 'widget', name: 'bpe-training', caption: null, props: {} });
+  assert.deepEqual(segments[1], { type: 'component', name: 'bpe-training', caption: null, props: {} });
   assert.match(segments[2].html, /训练后/);
-  assert.deepEqual(segments[3], { type: 'widget', name: 'bpe-encoding', caption: '合并示例', props: { text: 'ABCD' } });
+  assert.deepEqual(segments[3], { type: 'component', name: 'bpe-encoding', caption: '合并示例', props: { text: 'ABCD' } });
   assert.match(segments[4].html, /分词后/);
   assert.deepEqual(headings.map(heading => heading.id), ['小标题', '小标题-1']);
-  assert.doesNotMatch(html, /!widget/);
+  assert.doesNotMatch(html, /!react-component/);
 });
 
-test('widget syntax does not hydrate inline, nested, or unsafe references', async () => {
-  const markdown = '前文 [!widget](bpe-training) 后文\n\n> [!widget](bpe-training)\n\n[!widget](../evil)\n\n[!widget](javascript:alert(1))';
+test('component syntax does not hydrate inline, nested, or unsafe references', async () => {
+  const markdown = '前文 [!react-component](bpe-training) 后文\n\n> [!react-component](bpe-training)\n\n[!react-component](../evil)\n\n[!react-component](javascript:alert(1))';
   const { segments, html } = await renderMarkdown(markdown);
   assert.deepEqual(segments.map(segment => segment.type), ['html']);
   assert.doesNotMatch(html, /href="javascript:/i);
@@ -149,11 +151,11 @@ test('widget syntax does not hydrate inline, nested, or unsafe references', asyn
 
 test('stored BPE demos preserve the training and greedy encoding behavior', async () => {
   const code = await readFile(new URL('./fixtures/bpe-demo.tsx', import.meta.url), 'utf8');
-  const exports = executeWidgetModule(compileWidgetModule(code), React);
+  const exports = executeModule(compileModule(code));
   const { buildTrainingFrames, buildEncodingFrames, DEFAULT_CORPUS, CHINESE_RULES, RECURSIVE_RULES, JUMP_RULES } = exports;
-  assert.equal(resolveWidgetExport(exports, 'BpeTrainingDemo'), exports.BpeTrainingDemo);
-  assert.equal(resolveWidgetExport(exports, 'BpePlayground'), exports.BpePlayground);
-  const renderBpe = name => renderToStaticMarkup(React.createElement(resolveWidgetExport(exports, name)));
+  assert.equal(resolveExport(exports, 'BpeTrainingDemo'), exports.BpeTrainingDemo);
+  assert.equal(resolveExport(exports, 'BpePlayground'), exports.BpePlayground);
+  const renderBpe = name => renderToStaticMarkup(React.createElement(resolveExport(exports, name)));
   const inputPieces = renderBpe('BpeInputPieces');
   assert.match(inputPieces, /你好，今天来学 BPE 吧！/);
   assert.match(inputPieces, /aria-pressed="true">你好<\/button>/);
@@ -180,8 +182,8 @@ test('stored BPE demos preserve the training and greedy encoding behavior', asyn
 test('the home excerpt keeps opening prose without media or Markdown syntax', () => {
   const markdown = [
     '# 标题', '![照片](https://example.com/photo.jpg)',
-    '[!video: 海边](<https://example.com/clip.mp4>)', '[!widget](bpe-training)',
-    '[!widget: 示例](bpe-encoding?text=ABCD)', '```js', 'const x = 1;', '```',
+    '[!video: 海边](<https://example.com/clip.mp4>)', '[!react-component](bpe-training)',
+    '[!react-component: 示例](bpe-encoding?text=ABCD)', '```js', 'const x = 1;', '```',
     '---', '> **今天**去了[海边](https://example.com)。', '- 然后去喝了咖啡。',
   ].join('\n');
   assert.equal(extractExcerpt(markdown), '今天去了海边。 然后去喝了咖啡。');
@@ -308,73 +310,17 @@ test('the admin list combines publication dates and draft creation dates through
   assert.deepEqual((await listDrafts(db)).map(draft => draft.id), [newer.id, unpublished.id, older.id]);
 });
 
-test('widget registry validates, upserts, deduplicates lookups, and deletes', async () => {
-  const db = createDb();
-  const row = { slug: 'sample', title: ' Example ', code: 'export default () => <p>Hi</p>;' };
-  for (const invalid of [
-    { ...row, slug: '../sample' }, { ...row, slug: 'new' }, { ...row, title: '' },
-    { ...row, code: ' ' }, { ...row, code: 'x'.repeat(100_001) }, { ...row, css: 'x'.repeat(50_001) },
-    { ...row, unexpected: 'field' },
-  ]) assert.equal(widgetSchema.safeParse(invalid).success, false);
-  const original = await saveWidget(db, row, 'owner', true);
-  assert.equal(original.title, 'Example');
-  assert.equal(original.css, '');
-  assert.equal(await saveWidget(db, { ...row, title: 'Conflict' }, 'other', true), undefined);
-  const updated = await saveWidget(db, { ...row, title: 'Updated', css: 'p { margin: 0 }' }, 'editor');
-  assert.equal(updated.createdAt, original.createdAt);
-  assert.equal(updated.updatedBy, 'editor');
-  assert.deepEqual(await listWidgets(db), [{ slug: row.slug, title: updated.title, updatedAt: updated.updatedAt }]);
-  assert.deepEqual(await getWidgetsBySlugs(null, []), new Map());
-  assert.deepEqual(await getWidgetsBySlugs(db, ['sample', 'missing', 'sample']), new Map([['sample', updated]]));
-  await deleteWidget(db, 'sample');
-  assert.equal(await getWidget(db, 'sample'), undefined);
-});
-
-test('widget TSX supports React, CSS imports and named or default exports', () => {
-  const code = `import React from 'react'; import './example.css';
+test('component TSX supports React and named or default exports', () => {
+  const code = `import React from 'react';
     type Props = { value: string };
     export default function Widget({ value }: Props) { return <strong>{value}</strong>; }
     export const Other = () => <small>Other</small>;`;
-  const exports = executeWidgetModule(compileWidgetModule(code), React);
-  assert.equal(renderToStaticMarkup(React.createElement(resolveWidgetExport(exports), { value: '<example>' })), '<strong>&lt;example&gt;</strong>');
-  assert.equal(renderToStaticMarkup(React.createElement(resolveWidgetExport(exports, 'Other'))), '<small>Other</small>');
-  assert.throws(() => resolveWidgetExport(exports, 'constructor'), /找不到组件/);
-  assert.throws(() => executeWidgetModule(compileWidgetModule(`import 'not-react'; export default () => null;`), React), /不支持的导入/);
+  const exports = executeModule(compileModule(code));
+  assert.equal(renderToStaticMarkup(React.createElement(resolveExport(exports), { value: '<example>' })), '<strong>&lt;example&gt;</strong>');
+  assert.equal(renderToStaticMarkup(React.createElement(resolveExport(exports, 'Other'))), '<small>Other</small>');
+  assert.throws(() => resolveExport(exports, 'constructor'), /找不到组件/);
+  assert.throws(() => compileModule(`import 'not-react'; export default () => null;`), /不支持的导入/);
 });
-
-test('default workbench previews separate sibling components without splitting ordinary HTML', () => {
-  const h = React.createElement;
-  function Training() { return h('p', null, 'training'); }
-  const Encoding = React.memo(function Encoding() { return h('p', null, 'encoding'); });
-  const composite = tag => h(tag, tag === 'div' ? { className: 'bpe-stack', id: 'keep' } : null, h(Training), h(Encoding));
-  function WithHooks() { const [tag] = React.useState('div'); return composite(tag); }
-
-  const wrapped = renderToStaticMarkup(h(PreviewParts, { component: WithHooks, props: {} }));
-  assert.match(wrapped, /class="bpe-stack widget-preview-parts" id="keep"/);
-  for (const html of [wrapped, renderToStaticMarkup(separateCompositePreview(composite(React.Fragment)))]) {
-    assert.equal((html.match(/class="widget-preview-part"/g) ?? []).length, 2);
-    assert.match(html, /widget-preview-part-label">Training<\/span>/);
-    assert.match(html, /widget-preview-part-label">Encoding<\/span>/);
-  }
-  const single = h('div', null, h('output', null, 1), h('button', null, '加一'));
-  assert.equal(separateCompositePreview(single), single);
-  const list = h('ul', null, h(Training), h(Encoding));
-  assert.equal(separateCompositePreview(list), list);
-});
-
-test('widget source stays inert in the article and the runtime is frame-scoped', async () => {
-  const widget = { title: 'Example', code: 'const value = "</script><p>"', css: 'p::after { content: "<" }' };
-  const props = { value: '<', export: 'Other' };
-  const payload = serializeWidget(widget, props);
-  assert.doesNotMatch(payload, /</);
-  assert.deepEqual(JSON.parse(payload), { code: widget.code, css: widget.css, exportName: 'Other', props: { value: '<' } });
-  const host = await readFile(new URL('../src/components/widgets/WidgetBlock.astro', import.meta.url), 'utf8');
-  assert.match(host, /sandbox="allow-scripts"/);
-  assert.doesNotMatch(host, /allow-same-origin/);
-  assert.match(host, /default-src 'none'; script-src 'nonce-\$\{nonce\}' 'unsafe-eval'/);
-  assert.match(host, /connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'/);
-});
-
 
 test('visual article editing round-trips supported Markdown and embedded media', async () => {
   const { markdownToTiptap, tiptapToMarkdown } = await import('../src/lib/editor-markdown.ts');
@@ -384,7 +330,7 @@ test('visual article editing round-trips supported Markdown and embedded media',
     '| 名称 | 值 |\n| --- | --- |\n| A \\| B | `x` |',
     '- [x] 完成\n- [ ] 待办', '9. 上层\n   - 内层\n10. 下层',
     '> 引用\n> 两行', '````js\nconst fence = "```";\n````', '$$\nx^2\n$$', '---',
-    '[!widget](sample)', '[!widget: 交互示例](sample?export=Other&text=A%20B)',
+    '[!react-component](sample)', '[!react-component: 交互示例](sample?export=Other&text=A%20B)',
     '[!video: 视频](https://example.com/clip.mp4)',
   ].join('\n\n');
   const serialized = tiptapToMarkdown(markdownToTiptap(source));
@@ -433,4 +379,141 @@ test('standalone captioned images render as centered figures with safe captions'
   const { html: unsafeCaption } = await renderMarkdown('![x](https://example.com/f.webp "<script>alert(1)</script>")');
   assert.doesNotMatch(unsafeCaption, /<script/);
   assert.match(unsafeCaption, /<figcaption>&#x3C;script>alert\(1\)&#x3C;\/script><\/figcaption>|<figcaption>&lt;script&gt;alert\(1\)&lt;\/script&gt;<\/figcaption>/);
+});
+
+test('guide example compiles, stays out of SSR prose and matches the OpenAPI contract', async () => {
+  const api = parseYaml(await readFile('public/openapi.yaml', 'utf8'));
+  assert.deepEqual(Object.keys(api.paths), ['/api/v1/drafts', '/api/v1/drafts/{id}', '/api/v1/articles/{slug}']);
+  for (const [, ref] of JSON.stringify(api).matchAll(/"\$ref":"#\/(.*?)"/g)) {
+    assert.ok(ref.split('/').reduce((node, key) => node?.[key], api), ref);
+  }
+  assert.equal(api.components.schemas.DraftInput.properties.markdown.maxLength, 300000);
+  const guide = await readFile('public/skills/learning-notes.md', 'utf8');
+  const markdown = guide.split('````markdown\n')[1].split('\n````')[0];
+  const build = compileComponents(markdown);
+  assert.deepEqual(build.diagnostics, []);
+  assert.deepEqual(Object.keys(build.modules), ['counter']);
+  const exports = executeModule(build.modules.counter);
+  assert.equal(exports.default, exports.Counter);
+  const { html, segments } = await renderMarkdown(markdown);
+  assert.equal(segments.filter(s => s.type === 'component').length, 2);
+  assert.doesNotMatch(html + extractExcerpt(markdown), /useState|react-component|min-width/);
+  assert.match((await renderMarkdown('```tsx\nconst value = 1;\n```')).html, /value/);
+});
+
+test('draft errors block publication and restoration while unused valid components only warn', async () => {
+  const db = createDb();
+  const source = { code: 'export default () => <span>ok</span>', css: '' };
+  const first = { slug: 'demo', title: 'demo', markdown: writeSource('正文', 'x', source), tags: [], summary: null, cover: null };
+  const { draft } = await createDraft(db, first, 'owner');
+  assert.equal(draft.compiledComponents.diagnostics[0].severity, 'warning');
+  await changePublication(db, draft.id, 'publish', draft.version, null, 'owner');
+  let current = draft;
+  const good = '[!react-component](x)\n\n' + first.markdown;
+  for (const markdown of ['[!react-component](missing)', good + '\n\n' + first.markdown.slice(4),
+    good.replace('(x)', '(x?export=Missing)'), good.replace('<span>ok</span>', '<span>'),
+    good + '\n\n正文', good.slice(0, -3), good.replace('tsx ', 'css ')]) {
+    current = await updateDraft(db, draft.id, current.version, { ...first, markdown }, 'agent');
+    assert.ok(current.compiledComponents.diagnostics.some(d => d.severity === 'error' && d.line > 0));
+    await assert.rejects(changePublication(db, draft.id, 'publish', current.version, draft.version, 'owner'), { status: 400 });
+  }
+  assert.equal((await getPublic(db, 'demo')).version, draft.version);
+  current = await updateDraft(db, draft.id, current.version, { ...first, markdown: good }, 'agent');
+  await changePublication(db, draft.id, 'publish', current.version, draft.version, 'owner');
+  await changePublication(db, draft.id, 'restore', draft.version, current.version, 'owner');
+  assert.equal((await getPublic(db, 'demo')).markdown, first.markdown);
+  db.sqlite.prepare('UPDATE revisions SET compiled_components=? WHERE id=?').run(JSON.stringify(compileComponents('[!react-component](missing)')), current.version);
+  await assert.rejects(changePublication(db, draft.id, 'restore', current.version, draft.version, 'owner'), { status: 400 });
+  await changePublication(db, draft.id, 'unpublish', draft.version, draft.version, 'owner');
+});
+
+test('visual edits preserve the original definition tail and only rerun matching cards', async () => {
+  const { ArticleComponents } = await import('../src/lib/admin/article-components.ts');
+  const library = new ArticleComponents();
+  const body = '[!react-component](demo)\n\n[!react-component](other)';
+  const source = { code: 'export default () => <p>{"```"}</p>', css: 'p{color:red}' };
+  const md = writeSource(writeSource(body, 'demo', source), 'other', source);
+  assert.equal(library.load(md).trimEnd(), body);
+  let counter = 0;
+  library.subscribe('demo', () => counter++);
+  library.subscribe('demo', () => counter++);
+  library.subscribe('other', () => counter += 10);
+  library.update('demo', { ...source, css: '' });
+  const saved = library.appendTo(body);
+  assert.equal(counter, 14);
+  assert.deepEqual(readSource(saved, 'other'), source);
+  assert.deepEqual(readSource(saved, 'demo'), { ...source, css: '' });
+  assert.equal(library.load(md + '\n\n正文'), undefined);
+  assert.equal(parseComponents(saved).refs.length, 2);
+});
+
+test('inline source edits survive immediate serialization and refresh shared instances only after typing stops', async t => {
+  const { ArticleComponents } = await import('../src/lib/admin/article-components.ts');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const library = new ArticleComponents();
+  const body = '保留  **原文**  \n\n[!react-component](demo)\n\n[!react-component](demo?export=Quiz)';
+  const source = { code: 'export default () => null; export function Quiz(){}', css: '' };
+  library.load(writeSource(body, 'demo', source));
+  let calls = 0;
+  library.subscribe('demo', () => calls++);
+  library.subscribe('demo', () => calls++);
+  library.subscribe('other', () => calls += 10);
+  library.update('demo', { ...source, code: 'export function' }, 250);
+  t.mock.timers.tick(200);
+  const final = { ...source, css: 'button { color: red }' };
+  library.update('demo', final, 250);
+  const saved = library.appendTo();
+  assert.equal(saved, writeSource(body, 'demo', final));
+  assert.equal(library.appendTo(), saved);
+  t.mock.timers.tick(249);
+  assert.equal(calls, 12);
+  t.mock.timers.tick(1);
+  assert.equal(calls, 14);
+  library.update('demo', source, 250);
+  library.closeEditors();
+  t.mock.timers.tick(250);
+  assert.equal(calls, 14);
+});
+
+test('component picker distinguishes named exports, skips helpers and tracks edited definitions', async () => {
+  const { ArticleComponents, componentChoices } = await import('../src/lib/admin/article-components.ts');
+  const library = new ArticleComponents();
+  library.update('demo', { code: 'export default () => null; export function Quiz(){} export function format(){}', css: '' });
+  library.update('other', { code: 'export const Quiz = () => null', css: '' });
+  assert.deepEqual([...componentChoices(library)], [['demo', 'demo'], ['demo/Quiz', 'Quiz · demo'], ['other/Quiz', 'Quiz · other']]);
+  library.update('demo', { code: 'export function Broken(', css: '' });
+  assert.deepEqual([...componentChoices(library).keys()], ['demo', 'other/Quiz']);
+});
+
+test('migration protects literal examples, uses historical exports and refuses stale snapshots', () => {
+  const examples = ['`[!widget](demo)`', '> [!widget](demo)', '```md\n[!widget](demo)\n```', '正文 [!widget](demo)'].join('\n\n');
+  const md = examples + '\n\n[!widget: 示例](bpe-demo?export=BpeArticleTraining&value=A%20B)';
+  const result = convertRevision(md, new Map([['bpe-demo', { code: 'export default () => null', css: '' }]]));
+  assert.ok(result.markdown.startsWith(examples + '\n\n[!react-component: 示例](bpe-demo?export=BpeArticleTraining&value=A%20B)'));
+  assert.match(result.markdown, /function BpeArticleTraining/);
+  function legacy() {
+    const { sqlite } = createDb(migrations.slice(0, 2));
+    sqlite.exec(`INSERT INTO widgets VALUES ('demo','title','export default () => null','','me','then','then');
+      INSERT INTO posts (id,slug,owner) VALUES ('post','demo','me');
+      INSERT INTO revisions (id,post_id,title,markdown,actor,created_at) VALUES ('r','post','title','[!widget](demo)','me','then');`);
+    return sqlite;
+  }
+  const db = legacy();
+  const { sql } = rehearse(db);
+  assert.match(db.prepare('SELECT markdown FROM revisions').get().markdown, /tsx react-component=demo/);
+  assert.throws(() => db.prepare('SELECT * FROM widgets'));
+  const stale = legacy();
+  stale.exec(sql);
+  stale.exec("UPDATE widgets SET css='changed'");
+  assert.throws(() => stale.exec(migrations[2]), /CHECK/);
+  assert.equal(stale.prepare('SELECT css FROM widgets').get().css, 'changed');
+});
+
+test('non-component exports, dynamic imports and invalid TSX are diagnosed without executing the module', () => {
+  for (const code of ['export default 42', 'export default Missing', 'export default () => null; export default () => null', 'export default <div />', 'export const Demo = {}; export default Demo',
+    'import("other");export default () => null', 'export default () => {const x = ;}']) {
+    assert.throws(() => compileModule(code));
+  }
+  const compiled = compileModule('export const value = 1; export function Demo(){ return null; }');
+  assert.deepEqual(compiled.exports, ['Demo']);
 });

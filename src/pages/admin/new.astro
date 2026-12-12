@@ -3,7 +3,6 @@ import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ArticleEditor from '../../components/ArticleEditor';
 import { createDraft } from '../../lib/blog';
-import { listWidgets } from '../../lib/widgets';
 import { adminProblem, assertFormOrigin, draftForm, validateDraftForm } from '../../lib/admin';
 
 let values = draftForm(new FormData());
@@ -27,11 +26,10 @@ if (Astro.request.method === 'POST') {
     errorMessage = problem.message;
   }
 }
-const widgets = await listWidgets(env.DB);
 ---
 <Layout title="新建文章" privatePage editorPage>
   <main id="main" class="shell inner article-editor-shell">
-    <ArticleEditor client:only="react" {values} {widgets} {errorMessage}>
+    <ArticleEditor client:only="react" {values} {errorMessage}>
       <p slot="fallback" role="status">正在加载文章编辑器…</p>
     </ArticleEditor>
   </main>

@@ -37,7 +37,7 @@ const { repo, repoId, categoryId } = config.giscus;
         </div>
         {post.summary && <p class="post-intro">{post.summary}</p>}
       </header>
-      <ArticleBody markdown={post.markdown} cover={post.cover} />
+      <ArticleBody build={post.compiledComponents} markdown={post.markdown} cover={post.cover} />
     </article>
     <section class="comments-card" id="comments" aria-labelledby="comments-title">
       <h2 id="comments-title">评论</h2>

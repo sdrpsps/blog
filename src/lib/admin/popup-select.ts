@@ -134,7 +134,7 @@ export function enhanceSelect(select: HTMLSelectElement, options: PopupSelectOpt
     const above = rect.top - top - 12;
     const flip = below < 260 && above > below;
     const availableWidth = Math.max(0, right - left - 16);
-    const maxWidth = Math.min(360, availableWidth);
+    const maxWidth = Math.min(search ? Math.max(360, rect.width) : 360, availableWidth);
     Object.assign(menu.style, {
       minWidth: `${Math.min(maxWidth, Math.max(rect.width, search ? 280 : 168))}px`,
       maxWidth: `${maxWidth}px`,

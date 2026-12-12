@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { ComponentBlock } from '../../components/ComponentBlock';
 import { Editor, Node, mergeAttributes, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
@@ -7,20 +10,20 @@ import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { markdownToTiptap, widgetReference } from '../editor-markdown';
-import { createWidgetPreviewHost } from './widget-preview';
+import { markdownToTiptap } from '../editor-markdown';
+import type { Reference } from '../component-markdown';
+import type { ArticleComponents } from './article-components';
 
 type Attrs = Record<string, string>;
 type Field = { key: string; label: string; placeholder?: string; max?: number };
-export type Insert = 'link' | 'image' | 'video' | 'widget' | 'formula' | 'equation' | 'codeBlock';
+export type Insert = 'link' | 'image' | 'video' | 'component' | 'formula' | 'equation' | 'codeBlock';
 type EditNode = (kind: Insert, attrs: Attrs, pos: () => number | undefined) => void;
-type WidgetMeta = { slug: string; title: string };
 
 export const definitions: Record<Insert, { label: string; node?: string; fields: Field[] }> = {
   link: { label: '链接', fields: [{ key: 'href', label: '链接地址', placeholder: 'https://…', max: 2048 }, { key: 'label', label: '链接文字', max: 200 }] },
   image: { label: '图片', node: 'image', fields: [{ key: 'src', label: '图片地址', placeholder: 'https://… 或 /…', max: 2048 }, { key: 'alt', label: '替代文字', max: 200 }] },
   video: { label: '视频', node: 'videoBlock', fields: [{ key: 'src', label: '视频地址', placeholder: 'https://…', max: 2048 }, { key: 'caption', label: '说明', max: 200 }] },
-  widget: { label: '组件', node: 'widgetBlock', fields: [{ key: 'name', label: '组件' }, { key: 'caption', label: '说明', max: 200 }, { key: 'query', label: '测试参数', placeholder: 'export=Demo&text=ABCD', max: 1000 }] },
+  component: { label: 'React 组件', node: 'componentBlock', fields: [{ key: 'name', label: '组件' }, { key: 'caption', label: '图注', max: 200 }, { key: 'query', label: '引用参数', placeholder: 'text=ABCD', max: 1000 }] },
   formula: { label: '行内公式', node: 'inlineMath', fields: [{ key: 'latex', label: 'LaTeX', max: 4000 }] },
   equation: { label: '公式块', node: 'blockMath', fields: [{ key: 'latex', label: 'LaTeX', max: 8000 }] },
   codeBlock: { label: '代码块', node: 'codeBlock', fields: [{ key: 'language', label: '语言', placeholder: 'typescript', max: 50 }] },
@@ -43,21 +46,8 @@ function button(label: string, action: () => void) {
   return control;
 }
 
-function embeddedNodes(edit: EditNode) {
-  const cache = new Map<string, Promise<WidgetMeta & { code: string; css: string }>>();
-  function widgetSource(name: string) {
-    let result = cache.get(name);
-    if (!result) {
-      result = fetch(`/admin/api/widgets/${encodeURIComponent(name)}`, { headers: { Accept: 'application/json' } }).then(response => {
-        if (!response.ok) throw new Error(response.status === 404 ? `未找到交互组件：${name}` : '无法加载交互组件。');
-        return response.json() as Promise<WidgetMeta & { code: string; css: string }>;
-      }).catch(error => { cache.delete(name); throw error; });
-      cache.set(name, result);
-    }
-    return result;
-  }
-
-  function atom(kind: 'widget' | 'video' | 'formula' | 'equation') {
+function embeddedNodes(edit: EditNode, library: ArticleComponents) {
+  function atom(kind: 'component' | 'video' | 'formula' | 'equation') {
     const config = definitions[kind];
     const inline = kind === 'formula';
     const math = inline || kind === 'equation';
@@ -82,47 +72,33 @@ function embeddedNodes(edit: EditNode) {
             dom.appendChild(render);
             return { dom, stopEvent: event => event.target instanceof HTMLElement && render.contains(event.target) || event.composedPath().includes(render) };
           }
-          dom.className = kind === 'widget' ? 'editor-widget-card' : 'media';
-          const top = document.createElement('div');
-          top.className = 'editor-actions editor-embed-bar';
-          const title = document.createElement('strong');
-          title.textContent = kind === 'widget' ? attrs.name : '视频';
-          top.appendChild(title);
-          top.appendChild(button(kind === 'widget' ? '设置组件' : '编辑视频', open));
-          top.appendChild(button('删除', () => {
+          const remove = () => {
             const pos = getPos();
             if (typeof pos === 'number') editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run();
-          }));
+          };
+          if (kind === 'component') {
+            dom.className = 'editor-component-card';
+            const root = createRoot(dom);
+            root.render(createElement(ComponentBlock, {
+              library, attrs: attrs as Reference, remove,
+              startEditing: library.openOnInsert === attrs.name,
+              update: ref => {
+                const pos = getPos();
+                if (typeof pos === 'number') editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, ref));
+              },
+            }));
+            return { dom, stopEvent: () => true, ignoreMutation: () => true, destroy: () => queueMicrotask(() => root.unmount()) };
+          }
+          dom.className = 'media';
+          const top = document.createElement('div');
           dom.appendChild(top);
-          let host: ReturnType<typeof createWidgetPreviewHost> | undefined;
-          let destroyed = false;
-          if (kind === 'widget') {
-            const frame = document.createElement('iframe');
-            frame.className = 'widget-frame';
-            frame.title = attrs.caption || attrs.name;
-            const status = document.createElement('p');
-            status.className = 'widget-missing';
-            status.textContent = '正在载入交互组件…';
-            status.setAttribute('role', 'status');
-            frame.hidden = true;
-            dom.appendChild(status);
-            dom.appendChild(frame);
-            host = createWidgetPreviewHost(frame, {
-              onLoaded() { status.hidden = true; frame.hidden = false; },
-              onError(message) { status.hidden = false; status.textContent = message; frame.hidden = true; },
-              onResize(height) { frame.style.height = `${height}px`; },
-            });
-            const params = Object.fromEntries([...new URLSearchParams(attrs.query)].slice(0, 12).filter(([key]) => !['__proto__', 'constructor', 'prototype'].includes(key)));
-            const { export: exportName, ...props } = params;
-            if (widgetReference.test(attrs.name) && !attrs.name.includes('?')) {
-              const preview = host;
-              void widgetSource(attrs.name).then(widget => {
-                if (destroyed) return;
-                title.textContent = widget.title;
-                return preview.render({ code: widget.code, css: widget.css, exportName: exportName || undefined, props });
-              }).catch(error => { status.textContent = error instanceof Error ? error.message : '无法加载交互组件。'; });
-            } else status.textContent = '组件标识无效。';
-          } else if (isHttps(attrs.src)) {
+          top.className = 'editor-actions editor-embed-bar';
+          const title = document.createElement('strong');
+          title.textContent = '视频';
+          top.appendChild(title);
+          top.appendChild(button('编辑视频', open));
+          top.appendChild(button('删除', remove));
+          if (isHttps(attrs.src)) {
             const video = document.createElement('video');
             video.controls = true;
             video.playsInline = true;
@@ -138,16 +114,16 @@ function embeddedNodes(edit: EditNode) {
           return {
             dom,
             stopEvent: event => event.target instanceof Element && Boolean(event.target.closest('button, video')),
-            destroy() { destroyed = true; host?.destroy(); },
+            ignoreMutation: () => true,
           };
         };
       },
     });
   }
-  return [atom('widget'), atom('video'), atom('formula'), atom('equation')];
+  return [atom('component'), atom('video'), atom('formula'), atom('equation')];
 }
 
-export function createArticleEditor(surface: HTMLElement, markdown: string, edit: EditNode, onUpdate: () => void) {
+export function createArticleEditor(surface: HTMLElement, markdown: string, edit: EditNode, onUpdate: () => void, library: ArticleComponents) {
   const standard = StarterKit.configure({
     link: { openOnClick: false, enableClickSelection: true },
     trailingNode: false,
@@ -162,7 +138,7 @@ export function createArticleEditor(surface: HTMLElement, markdown: string, edit
     element: surface,
     extensions: [standard, SafeImage.configure({ inline: true, allowBase64: false }), Table.configure({ renderWrapper: true }),
       TableRow, TableHeader, TableCell, TaskList, TaskItem.configure({ nested: true }), Placeholder.configure({ placeholder: '开始写正文…' }),
-      ...embeddedNodes(edit)],
+      ...embeddedNodes(edit, library)],
     content: markdownToTiptap(markdown),
     editorProps: { attributes: { class: 'prose tiptap-prose', 'aria-label': '可视化正文', role: 'textbox', 'aria-multiline': 'true' } },
     onUpdate,
@@ -186,10 +162,6 @@ export function applyInsert(editor: Editor, { kind, attrs, position, selection }
       break;
     case 'image': if (!(isHttps(next.src) || isLocal(next.src))) message = '请输入 HTTPS 图片地址或站内路径。'; break;
     case 'video': if (!isHttps(next.src)) message = '请输入 HTTPS 视频地址。'; break;
-    case 'widget':
-      if (!next.name) message = '请选择一个组件。';
-      next.query = new URLSearchParams(next.query).toString();
-      break;
     case 'formula': case 'equation': if (!next.latex) message = '请输入 LaTeX 公式。'; break;
     case 'codeBlock': if (next.language && !/^[a-z0-9_+.-]+$/i.test(next.language)) message = '请输入有效的语言标识。'; break;
   }
@@ -215,7 +187,7 @@ export function applyInsert(editor: Editor, { kind, attrs, position, selection }
     chain.setTextSelection({ from: selection.from, to: selection.to }).setNode('codeBlock', next).run();
   } else {
     chain.setTextSelection({ from: selection.from, to: selection.to });
-    if (kind === 'widget') chain.insertContentAt(selection.$to.depth ? selection.$to.after(1) : selection.to, [
+    if (kind === 'component') chain.insertContentAt(selection.$to.depth ? selection.$to.after(1) : selection.to, [
       { type: definition.node, attrs: next }, { type: 'paragraph' },
     ] as JSONContent[]).run();
     else chain.insertContent({ type: definition.node, attrs: next }).run();

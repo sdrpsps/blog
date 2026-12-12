@@ -20,6 +20,35 @@ pnpm dev
 
 文章、草稿与组件保存在 D1，不提交到 Git。恢复内容时使用私有备份。已有数据库升级前先备份并暂停后台和 Agent 写入，再应用增量迁移并发布新版 Worker。
 
+### 旧站一次性升级到 0003
+
+空库直接执行迁移。已有内容的库先停写并备份，确认构建正常。用私有导出在内存中演练，脚本会检查所有修订、引用、编译、发布事件、外键与指针。BPE 旧导出从已核对的历史样例还原。下面示例用于本地。暂存 SQL 也含私有内容，不能提交。
+
+```sh
+mkdir -p .wrangler/backups
+pnpm exec wrangler d1 export DB --local --output .wrangler/backups/before.sql
+node scripts/migrate-components.mjs .wrangler/backups/before.sql .wrangler/backups/stage.sql
+pnpm exec wrangler d1 execute DB --local --file .wrangler/backups/stage.sql
+pnpm exec wrangler d1 migrations apply DB --local
+```
+
+迁移会核对暂存数据与原库。若核对失败，请重新备份和演练。旧后台页面请重新载入再编辑。回滚需同时恢复备份和旧 Worker。
+
+**生产首次升级**须安排维护窗口，暂停写入，保留旧 Worker 版本，先构建并上传待切换的版本。脚本生成的专用配置只包含 0002，应用后保留旧表，待新 Worker 验证通过再用默认配置应用 0003。后续正常发布沿用 `pnpm deploy`。
+
+```sh
+pnpm build
+pnpm exec wrangler versions upload --keep-vars
+# 将上传回执里的版本号赋给 VERSION_ID，切换前确认没有其他新部署。
+pnpm exec wrangler d1 export DB --remote --output .wrangler/backups/live-before.sql
+node scripts/migrate-components.mjs .wrangler/backups/live-before.sql .wrangler/backups/live-stage.sql
+pnpm exec wrangler d1 execute DB --remote --file .wrangler/backups/live-stage.sql
+pnpm exec wrangler d1 migrations apply DB --remote --config .wrangler/backups/live-stage/wrangler.json
+pnpm exec wrangler versions deploy "${VERSION_ID:?}@100%"
+# 核对正文、交互、历史版本与新接口通过后才执行清理。
+pnpm db:remote
+```
+
 ## 接入 Agent
 
 在写作后台打开「管理令牌」（`/admin/tokens`），输入 Agent 标识并生成 Bearer Token。原文只在创建时显示一次。现有令牌同样可以接入两套入口，能读全站的公开版本、未发布稿件和组件源码，也能修改站主写的草稿。请只把令牌交给你信任的 Agent。吊销会立即停止该令牌后续访问，已保存的内容保留。
@@ -40,9 +69,9 @@ pnpm dev
 }
 ```
 
-用 `list_articles` 找到笔记，再用 `get_article` 读取。设置 `view: "published"` 读取线上版本，省略则读最新草稿。设置 `includeWidgets: true` 会同时返回引用组件的 TSX、CSS 和调用参数。审阅原文后，可使用 `update_draft` 按 `draftVersion` 保存修订，再到 `/admin` 预览和发布。
+用 `list_articles` 找到笔记，再用 `get_article` 读取。设置 `view: "published"` 读取线上版本，省略则读最新草稿。一次读取即可得到包含 TSX 和 CSS 的完整 Markdown 与 `diagnostics`。先读 `blog://guide/writing`、`blog://guide/react-components` 和[完整写作指南](public/skills/learning-notes.md)。
 
-用 `create_widget` 保存新演示，用 `update_widget` 按 `get_widget` 返回的 `etag` 更新现有演示。组件共用单一版本，更新会立即反映在所有引用它的公开文章里。用 `usedBy` 核对影响范围。组件输入会经过服务端 TSX 静态编译校验。
+**仅要求审核时只读**，给出问题位置、依据和建议，不改稿、不保存、不发布。明确要求修改时，重新读取最新草稿，保护未发布改动，传 `expectedVersion = draftVersion` 给 `update_draft`。修改 `markdown` 时提交含所有文末定义的全文。新稿使用 `create_draft`。由站主决定发布。
 
 ### REST
 
@@ -51,10 +80,9 @@ pnpm dev
 | 操作 | 请求 |
 | --- | --- |
 | 查找笔记 | `GET /api/v1/drafts`，支持 `status`、`tag`、`q`、`limit`、`offset` |
-| 读取笔记和组件 | `GET /api/v1/articles/{slug}?view=published&include=widgets`，也可用 `GET /api/v1/drafts/{id}` |
+| 读取笔记和组件 | `GET /api/v1/articles/{slug}?view=published`，也可用 `GET /api/v1/drafts/{id}` |
 | 新建草稿 | `POST /api/v1/drafts`，同一次提交重试要复用原 `Idempotency-Key` 和正文 |
 | 保存文章修订 | `PATCH /api/v1/drafts/{id}`，提交完整稿件并在 `If-Match` 传入最新草稿的 ETag |
-| 管理组件源码 | `GET` 或 `POST /api/v1/widgets`，`GET` 或 `PUT /api/v1/widgets/{slug}`，更新时在 `If-Match` 传入最新组件的 ETag |
 
 ```sh
 curl http://127.0.0.1:4321/api/v1/drafts \
@@ -66,23 +94,15 @@ curl http://127.0.0.1:4321/api/v1/drafts \
 
 发稿时，站主在 `/admin` 打开草稿，查看预览后点击发布。公开版本在下一次请求中可见。正文支持表格、代码块、数学公式，以及原生 SSR 折叠块（以 `> [!details: 标题]` 开头的引用块）。插入视频可用 `[!video: 视频说明](<https://example.com/video.mp4>)`，单独成段。学习笔记写作与组件选型指南公开托管于 [public/skills/learning-notes.md](public/skills/learning-notes.md)（线上 `/skills/learning-notes.md`）。
 
-后台文章编辑器和组件工作台通过 Astro 的 `client:only="react"` 在浏览器中加载，需要启用 JavaScript。文章编辑器使用 Tiptap，工作台使用 Monaco，两处的交互组件预览都在沙箱 iframe 中运行。Astro 仍负责鉴权、读取初始数据和处理表单提交。
+## 文章内的 React 交互组件
 
-## 插入交互组件
+用纯 Markdown。正文顶层独立段落写 `[!react-component](demo)`，或 `[!react-component: 说明](demo?export=Demo&text=ABCD)`。文末集中放标头为 `tsx react-component=demo` 和可选 `css react-component=demo` 的围栏。仅导入 `react`，导出函数组件。`export` 选择命名导出，其他参数为字符串。见[可运行示例](public/skills/learning-notes.md)。
 
-首次部署组件运行器和 D1 迁移后，在 `/admin/widgets` 新建组件，粘贴单文件 TSX 和可选 CSS，保存后即可预览。组件可使用 React、Hooks 以及默认或命名函数导出。不支持其他 npm 依赖或本地模块；样式请单独填入 CSS。新增或修改组件不需要提交 Git 或重新部署。
+点「插入 React 组件」在工具栏下新建或搜索本篇组件。选择具名组件后，编辑器自动填写 `export`，引用参数只需写 `text=ABCD` 等其他值。新建后在正文原位编写，已有组件可用「组件 / 源码」切换。源码模式按需加载 Monaco，TSX 与 CSS 的改动直接进入当前编辑稿，停笔约 250ms 后刷新预览。保存草稿才会写入数据库。完整 Markdown 模式也可编辑文末源码。
 
-在 Markdown 正文中单独成段引用，前后各留一个空行。查询参数以字符串传给组件，`export` 用于选择命名导出：
+独立演示用不同标识。需要复用算法、数据或界面时，在同一份 TSX 中定义公共逻辑并导出多个组件。源码区通过 `.tsx` 和 `.css` 文件标签切换，修改会刷新使用该定义的全部实例。「重新运行」只重置当前实例。「更多操作」可就地改参数、图注，复制或移除此处引用并保留文末定义。预览会自动运行。仅允许可信作者和 Agent 写入，不放密钥、不读写站点数据。Shadow DOM 只隔离 CSS，脚本拥有当前页面权限。
 
-```markdown
-[!widget](example)
-
-[!widget: 逐步观察合并顺序](bpe-demo?export=BpeEncodingDemo&text=ABCD)
-```
-
-文章正文、目录、代码块和数学公式仍由服务端渲染。只有组件在靠近视口时于隔离 iframe 内编译并运行；普通文章不查询组件表，也不加载 React 运行器。
-
-只允许站主保存可信代码。公开文章所引用的组件源码可被读者查看，不要包含密钥。iframe 采用独立来源和专用 CSP 限制网络请求与外部资源，不是面向公众的代码执行平台，也不保证限制组件的 CPU 占用或自身页面导航。保存或删除组件会影响所有引用它的文章。
+保存时静态编译并把产物随修订缓存，不在 Worker 执行。错误可保存草稿，会阻止发布和恢复。未使用定义只警告。正文仍为 SSR，组件接近视口才加载共享 React，每个实例独立挂载。无组件文章不加载 React。修改和恢复均以整篇文章为单位。
 
 ## Cloudflare 发布
 

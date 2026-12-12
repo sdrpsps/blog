@@ -4,7 +4,6 @@ import Layout from '../../../layouts/Layout.astro';
 import ArticleEditor from '../../../components/ArticleEditor';
 import UnpublishArticle from '../../../components/UnpublishArticle.astro';
 import { formatDay, decodeRouteParam, getDraft, history, postPath, updateDraft } from '../../../lib/blog';
-import { listWidgets } from '../../../lib/widgets';
 import { adminProblem, assertFormOrigin, draftForm, validateDraftForm } from '../../../lib/admin';
 const id = decodeRouteParam(Astro.params.id);
 const draft = await getDraft(env.DB, id);
@@ -37,12 +36,12 @@ if (Astro.request.method === 'POST') {
     errorMessage = problem.message;
   }
 }
-const [events, widgets] = await Promise.all([history(env.DB, id), listWidgets(env.DB)]);
+const events = await history(env.DB, id);
 const actionLabels = { publish: '已发布', restore: '已恢复', unpublish: '已下架' };
 ---
 <Layout title="编辑文章" privatePage editorPage>
   <main id="main" class="shell inner article-editor-shell">
-    <ArticleEditor client:only="react" {values} {widgets} {errorMessage} {draftPath} publicPath={draft.publicVersion ? postPath(draft.slug) : undefined} version={expected}>
+    <ArticleEditor client:only="react" {values} {errorMessage} {draftPath} publicPath={draft.publicVersion ? postPath(draft.slug) : undefined} version={expected}>
       <p slot="fallback" role="status">正在加载文章编辑器…</p>
     </ArticleEditor>
     {(events.length > 0 || draft.publicVersion) && <section class="mt-8">

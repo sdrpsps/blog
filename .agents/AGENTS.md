@@ -122,20 +122,16 @@
 
 ---
 
-## 6. 性能与工程约束 (Astro Islands & Verification)
+## 6. 性能与工程约束
 
-- **零客户端 JS (Zero-JS by Default)**：首页、文章列表、归档、关于页保持 100% 静态 HTML；交互动效优先使用原生 CSS（`:hover`、`:active`、`scroll-timeline`、`view-timeline`）。
-- **局部水合 (Partial Hydration)**：仅复杂交互组件（如 `MDXMusicCard` 音乐卡片）使用 React 并声明 `client:visible`。
-- **交付前校验 (`web-build.md › Verify`)**：每次调整配色或新增组件后，需使用 `.agents/skills/apple-design/scripts/contrast.mjs` 验证新增颜色组合达到 `4.5:1`，并在深浅双色模式及 `< 900px` / `>= 900px` 双宽度下检查无布局溢出或控制台报错。
+- 首页、列表、归档和关于页保持轻量。文章的标题、正文、图注、目录、公式与 SEO 由 Astro 服务端渲染。无交互的文章不加载 React。
+- 使用纯 Markdown 和项目解析器。优先用 `> [!details: 标题]`、`[!video: 说明](<https://example.com/v.mp4>)`。交互用顶层独立段落 `[!react-component](demo)`，将 `tsx react-component=demo` 和可选 `css react-component=demo` 围栏集中在文末。
+- 编辑器在正文原位切换「组件 / 源码」，源码改动进入编辑稿。独立演示用不同标识，共用算法时在同一份 TSX 中导出多个组件。改共享定义后检查所有引用，手动重新运行仅重置当前实例。
+- 保存时静态编译校验，阅读页靠近视口才用共享 React 挂载，禁止向读者打包编译器和 Monaco。Shadow DOM 只隔离样式，预览会运行同页可信代码。
+- 调整颜色或组件后用 `.agents/skills/apple-design/scripts/contrast.mjs` 验证新增组合达到 4.5:1，并检查深浅色与 900px 断点两侧的布局及控制台。
 
----
+## 7. 文章协作与 Agent 能力同步
 
-## 7. 新增 Markdown 标签或 Agent 能力时的同步清单
+任何写作、编辑、审核先读 `public/skills/learning-notes.md`。尊重原意，保留真实误区，区分教学简化与生产实现。只要求审核时只读完整 Markdown 和文末源码，给出位置、依据和建议，不改稿、不保存、不发布。明确要求改稿时才读取最新 draft，保留未发布改动，按 draftVersion 保存含文末定义的完整 Markdown，检查 diagnostics，站主发布。组件错误允许存草稿，阻止发布和恢复。
 
-每当在 `src/lib/markdown.mjs` 新增/修改自定义标签（如 `[!details]`、`[!video]`、`[!widget]`），或在 `src/lib/agent-service.ts` / `src/lib/mcp.ts` / `src/pages/api/v1/` 调整对外能力时，**必须同步更新以下面向外部 Agent 的描述文件**，避免线上 Agent 不知道新能力：
-
-1. `public/skills/learning-notes.md`：更新「原生 SSR 标签速查」或组件/投稿规范（公开访问地址 `/skills/learning-notes.md`）。
-2. `src/lib/mcp.ts`：同步更新 `widgetGuideText`（`blog://guide/widgets`）、`writingGuideText`（`blog://guide/writing`）及 `initialize.instructions`。
-3. `public/openapi.yaml`：同步更新 `DraftInput.properties.markdown.description` 以及变更的 Schema/接口定义。
-4. `README.md`：补充简明用法说明。
-5. `tests/blog.test.mjs` & `tests/agent-api.test.mjs`：为新标签/接口补齐单测，并更新文档同步防漂移校验，运行 `pnpm test` 与 `pnpm check` 通过后再交付。
+调整 Markdown 解析、版本或 Agent 接口时，同步更新根 `AGENTS.md`、本文件、`public/skills/learning-notes.md`、`README.md`、`src/lib/mcp.ts` 的初始化说明、工具及 `blog://guide/writing` 和 `blog://guide/react-components` 两份资源、`public/openapi.yaml` 和相关测试。用真实解析器验证示例，运行 `pnpm test`、`pnpm check` 和 `pnpm build`。

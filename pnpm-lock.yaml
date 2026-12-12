@@ -41,6 +41,9 @@ importers:
       '@tiptap/starter-kit':
         specifier: ^3.35.2
         version: 3.35.2
+      acorn:
+        specifier: ^8.17.0
+        version: 8.17.0
       astro:
         specifier: ^7.5.0
         version: 7.5.0(@types/node@24.9.1)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.16.9)(tsx@4.23.15)(yaml@2.9.1)
@@ -120,9 +123,6 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -132,6 +132,9 @@ importers:
       wrangler:
         specifier: ^4.173.1
         version: 4.173.1(@types/node@24.9.1)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
 
 packages:
 
@@ -4952,8 +4955,7 @@ snapshots:
     dependencies:
       event-target-shim: 5.0.1
 
-  acorn@8.17.0:
-    optional: true
+  acorn@8.17.0: {}
 
   agentkeepalive@4.6.0:
     dependencies:

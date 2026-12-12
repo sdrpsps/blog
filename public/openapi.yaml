@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sunny's Space Agent API
-  version: 1.1.0
-  description: Read published articles, drafts, and React source. Article edits are saved as drafts. Widget updates take effect immediately wherever the widget is used. Writing & widget guide: https://bytespark.me/skills/learning-notes.md
+  version: 2.0.0
+  description: >-
+    审核默认只读，报告位置、依据和修改建议。明确要求修改时先读最新草稿，保留未发布内容，按 ETag 提交完整稿件，站主发布。
+    See https://bytespark.me/skills/learning-notes.md for the full writing guide.
 servers:
   - url: https://bytespark.me
 security:
@@ -79,7 +81,6 @@ paths:
       summary: Read an article revision by ID
       parameters:
         - $ref: '#/components/parameters/View'
-        - $ref: '#/components/parameters/Include'
       responses:
         '200': { $ref: '#/components/responses/Article' }
         '400': { $ref: '#/components/responses/Error' }
@@ -107,7 +108,7 @@ paths:
   /api/v1/articles/{slug}:
     get:
       operationId: getArticle
-      summary: Read Markdown and optionally the referenced React source by article slug
+      summary: Read Markdown including all embedded React source by article slug
       parameters:
         - in: path
           name: slug
@@ -115,95 +116,11 @@ paths:
           description: Full article slug, which can have multiple slash-delimited segments.
           schema: { $ref: '#/components/schemas/ArticleSlug' }
         - $ref: '#/components/parameters/View'
-        - $ref: '#/components/parameters/Include'
       responses:
         '200': { $ref: '#/components/responses/Article' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        '500': { $ref: '#/components/responses/Error' }
-  /api/v1/widgets:
-    get:
-      operationId: listWidgets
-      summary: List React components by slug or title
-      parameters:
-        - $ref: '#/components/parameters/Search'
-      responses:
-        '200':
-          description: Matching components
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items: { $ref: '#/components/schemas/WidgetSummary' }
-        '401': { $ref: '#/components/responses/Error' }
-        '500': { $ref: '#/components/responses/Error' }
-    post:
-      operationId: createWidget
-      summary: Save a new React component
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/WidgetInput'
-                - required: [slug]
-      responses:
-        '201':
-          description: Component created
-          headers:
-            Location:
-              schema: { type: string }
-            ETag:
-              $ref: '#/components/headers/WidgetETag'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Widget' }
-        '400': { $ref: '#/components/responses/Error' }
-        '401': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
-        '413': { $ref: '#/components/responses/Error' }
-        '415': { $ref: '#/components/responses/Error' }
-        '500': { $ref: '#/components/responses/Error' }
-  /api/v1/widgets/{slug}:
-    parameters:
-      - in: path
-        name: slug
-        required: true
-        schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,48}$' }
-    get:
-      operationId: getWidget
-      summary: Read React source and find articles that use it
-      responses:
-        '200': { $ref: '#/components/responses/Widget' }
-        '401': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '500': { $ref: '#/components/responses/Error' }
-    put:
-      operationId: replaceWidget
-      summary: Replace React source immediately in all articles that use it
-      description: Supply the full component. Omit slug or match the path. Omitted CSS is replaced with an empty string.
-      parameters:
-        - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/WidgetInput' }
-      responses:
-        '200': { $ref: '#/components/responses/Widget' }
-        '400': { $ref: '#/components/responses/Error' }
-        '401': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
-        '413': { $ref: '#/components/responses/Error' }
-        '415': { $ref: '#/components/responses/Error' }
-        '428': { $ref: '#/components/responses/Error' }
         '500': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
@@ -220,23 +137,15 @@ components:
       in: query
       name: view
       schema: { type: string, enum: [draft, published], default: draft }
-    Include:
-      in: query
-      name: include
-      description: Include TSX and CSS for each distinct referenced component.
-      schema: { type: string, enum: [widgets] }
     IfMatch:
       in: header
       name: If-Match
       required: true
-      description: Quoted ETag of the current draft or component.
+      description: Quoted ETag of the current draft.
       schema: { type: string }
   headers:
     ArticleETag:
       description: Quoted identifier of the returned revision. Use the current draft ETag when editing.
-      schema: { type: string }
-    WidgetETag:
-      description: Quoted ETag of the widget source. Pass it as If-Match when editing.
       schema: { type: string }
   requestBodies:
     Draft:
@@ -253,14 +162,6 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Draft' }
-    Widget:
-      description: Current component source and article references
-      headers:
-        ETag:
-          $ref: '#/components/headers/WidgetETag'
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/Widget' }
     Error:
       description: The status code identifies the problem.
       content:
@@ -285,14 +186,33 @@ components:
         markdown:
           type: string
           minLength: 1
-          maxLength: 100000
+          maxLength: 300000
           description: >-
             GFM Markdown with KaTeX math ($...$ / $$...$$), highlighted code blocks,
             native SSR collapsible callouts (`> [!details: 标题]` followed by a blank line and body),
-            standalone videos (`[!video: caption](<https://...>)`), and interactive widgets
-            (`[!widget: caption](slug?export=Name)`). Prefer native tags over React widgets for static content.
-            Call GET /api/v1/widgets to discover existing widgets and their exports.
+            standalone videos (`[!video: caption](<https://...>)`) and top-level standalone
+            `[!react-component: caption](demo?export=Name&value=3)` references with string props.
+            Place `tsx react-component=demo` and optional `css react-component=demo` fenced definitions
+            at the end. Only import react. Preview runs trusted code in-page. Shadow DOM scopes CSS only.
+            Use separate identifiers for independent demos. For shared logic, export multiple components
+            from one TSX definition and check all references when editing it. Each instance has its own state.
+            Prefer native Markdown for static content. Always submit the entire Markdown including all definitions.
             Full writing guide: https://bytespark.me/skills/learning-notes.md
+          examples:
+            - |-
+              [!react-component](demo)
+
+              ```tsx react-component=demo
+              import { useState } from 'react';
+              export default function Demo() {
+                const [n, setN] = useState(0);
+                return <button type="button" onClick={() => setN(n + 1)}>加一 · {n}</button>;
+              }
+              ```
+
+              ```css react-component=demo
+              button { color: var(--label); background: var(--bg-cell); }
+              ```
         summary: { type: [string, 'null'], maxLength: 500 }
         tags:
           type: array
@@ -334,76 +254,21 @@ components:
       allOf:
         - $ref: '#/components/schemas/ArticleSummary'
         - type: object
-          required: [markdown, cover, draftVersion, widgetRefs, missingWidgets]
+          required: [markdown, cover, draftVersion, diagnostics]
           properties:
             markdown: { type: string }
             cover: { type: [string, 'null'] }
             draftVersion: { type: string }
             view: { type: string, enum: [draft, published] }
             publicUpdatedAt: { type: [string, 'null'], format: date-time }
-            widgetRefs:
+            diagnostics:
               type: array
-              items: { $ref: '#/components/schemas/WidgetRef' }
-            missingWidgets:
-              type: array
-              items: { type: string }
-            widgets:
-              type: array
-              items: { $ref: '#/components/schemas/Widget' }
-    WidgetRef:
-      type: object
-      required: [slug, caption, exportName, props]
-      properties:
-        slug: { type: string }
-        caption: { type: [string, 'null'] }
-        exportName: { type: [string, 'null'] }
-        props:
-          type: object
-          additionalProperties: { type: string }
-    WidgetInput:
-      type: object
-      additionalProperties: false
-      required: [title, code]
-      properties:
-        slug: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,48}$', not: { const: new } }
-        title: { type: string, minLength: 1, maxLength: 120 }
-        code: { type: string, minLength: 1, maxLength: 100000, description: Single-file React TSX. }
-        css: { type: string, maxLength: 50000, default: '' }
-    WidgetSummary:
-      type: object
-      required: [slug, title, exports, updatedBy, createdAt, updatedAt]
-      properties:
-        slug: { type: string }
-        title: { type: string }
-        exports:
-          type: array
-          description: Available default or named React component exports for `?export=<name>`.
-          items: { type: string }
-        updatedBy: { type: string }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-    Widget:
-      allOf:
-        - $ref: '#/components/schemas/WidgetSummary'
-        - type: object
-          required: [code, css, etag, exports]
-          properties:
-            code: { type: string }
-            css: { type: string }
-            etag: { type: string, description: Unquoted ETag value. }
-            exports:
-              type: array
-              items: { type: string }
-            usedBy:
-              type: array
-              items: { $ref: '#/components/schemas/WidgetUsage' }
-    WidgetUsage:
-      type: object
-      required: [id, slug, title, hasPublishedVersion, inDraft, inPublished]
-      properties:
-        id: { type: string }
-        slug: { type: string }
-        title: { type: string }
-        hasPublishedVersion: { type: boolean }
-        inDraft: { type: boolean }
-        inPublished: { type: boolean }
+              description: Errors allow saving drafts but block publishing and restoring. Unused definitions are warnings.
+              items:
+                type: object
+                required: [severity, name, line, message]
+                properties:
+                  severity: { type: string, enum: [error, warning] }
+                  name: { type: string }
+                  line: { type: integer, minimum: 1 }
+                  message: { type: string }

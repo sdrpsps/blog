@@ -1,7 +1,4 @@
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import remarkParse from 'remark-parse';
-import { unified } from 'unified';
+import { componentReference, parser } from './component-markdown.ts';
 
 type Mark = { type: string; attrs?: Record<string, unknown> };
 export interface TiptapNode {
@@ -24,18 +21,17 @@ type MarkdownNode = {
   ordered?: boolean | null;
   checked?: boolean | null;
   lang?: string | null;
+  meta?: string | null;
   identifier?: string;
   position?: { start: { offset?: number }; end: { offset?: number } };
 };
 
-const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 const txt = (text: string, marks: Mark[] = []): TiptapNode[] => text ? [{ type: 'text', text, ...(marks.length && { marks }) }] : [];
 const container = (type: string, content: TiptapNode[], attrs?: TiptapNode['attrs']): TiptapNode => ({
   type, ...(attrs && { attrs }), ...(content.length && { content }),
 });
 const labelOf = (node: MarkdownNode): string => node.value ?? node.children?.map(labelOf).join('') ?? '';
 const markTypes: Record<string, string> = { strong: 'bold', emphasis: 'italic', delete: 'strike' };
-export const widgetReference = /^([a-z0-9][a-z0-9-]{0,48})(?:\?([^\r\n]*))?$/;
 
 export function markdownToTiptap(markdown: string): TiptapNode {
   const tree: MarkdownNode = parser.parse(markdown);
@@ -80,8 +76,8 @@ export function markdownToTiptap(markdown: string): TiptapNode {
         const href = link && target(link)?.url;
         if (link && href) {
           const label = labelOf(link);
-          const match = top && (label === '!widget' || label.startsWith('!widget: ')) && widgetReference.exec(href);
-          if (match) return [{ type: 'widgetBlock', attrs: { name: match[1], caption: label.slice(9).trim(), query: match[2] ?? '' } }];
+          const ref = top && componentReference(label, href);
+          if (ref) return [{ type: 'componentBlock', attrs: ref }];
           if (label.startsWith('!video: ') && /^https:\/\//i.test(href)) return [{ type: 'videoBlock', attrs: { src: href, caption: label.slice(8) } }];
         }
         return [container('paragraph', inlines())];
@@ -109,7 +105,7 @@ export function markdownToTiptap(markdown: string): TiptapNode {
         flush();
         return result;
       }
-      case 'code': return [container('codeBlock', txt(node.value ?? ''), { language: node.lang ?? '' })];
+      case 'code': return [container('codeBlock', txt(node.value ?? ''), { language: [node.lang, node.meta].filter(Boolean).join(' ') })];
       case 'math': return [{ type: 'blockMath', attrs: { latex: node.value ?? '' } }];
       case 'thematicBreak': return [{ type: 'horizontalRule' }];
       case 'table': {
@@ -185,6 +181,13 @@ function inlineMarkdown(nodes: TiptapNode[], table = false): string {
   return serialize(nodes.map(node => ({ node, marks: marks(node) })));
 }
 
+export function referenceMarkdown(node: TiptapNode) {
+  const caption = attr(node, 'caption');
+  const query = attr(node, 'query');
+  const href = attr(node, 'name') + (query ? `?${query}` : '');
+  return `[!react-component${caption ? `: ${escape(caption)}` : ''}](${destination(href)})`;
+}
+
 export function tiptapToMarkdown(doc: TiptapNode): string {
   function block(node: TiptapNode): string {
     const children = node.content ?? [];
@@ -212,11 +215,8 @@ export function tiptapToMarkdown(doc: TiptapNode): string {
         return `${fence}\n${latex}\n${fence}`;
       }
       case 'horizontalRule': return '---';
-      case 'widgetBlock': {
-        const caption = attr(node, 'caption');
-        const query = attr(node, 'query');
-        const href = attr(node, 'name') + (query ? `?${query}` : '');
-        return `[!widget${caption ? `: ${escape(caption)}` : ''}](${destination(href)})`;
+      case 'componentBlock': {
+        return referenceMarkdown(node);
       }
       case 'videoBlock': return `[!video: ${escape(attr(node, 'caption'))}](${destination(attr(node, 'src'))})`;
       case 'table': {

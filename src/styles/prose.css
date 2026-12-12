@@ -33,10 +33,8 @@
 .prose :is(img, video) { margin-inline: auto; max-height: 46rem; border-radius: var(--radius-sm); }
 .prose img { object-fit: contain; }
 .prose :is(.prose-figure, .media) figcaption { margin: 0.5rem 0 0; color: var(--label-3); font-size: 0.875rem; line-height: 1.55; text-align: center; }
-.widget-slot { margin: 1.5rem 0; }
-.widget-frame:not([hidden]) { display: block; width: 100%; height: 180px; border: 0; border-radius: var(--radius-md); background: var(--bg-elevated); }
-.widget-caption { margin-top: 0.5rem; color: var(--label-3); font-size: 0.875rem; text-align: center; }
-.widget-missing { margin: 0; padding: 0.875rem 1rem; border: 1px solid var(--separator); border-radius: var(--radius-md); background: var(--bg-elevated); color: var(--label-2); font-size: 0.9375rem; }
+.component-slot { margin: 1.5rem 0; }
+.component-caption { margin-top: 0.5rem; color: var(--label-3); font-size: 0.875rem; text-align: center; }
 .prose :is(pre, .table-scroll, .katex-display) { max-width: 100%; overflow: auto; }
 .prose code { font: 0.875em var(--mono); }
 .prose pre code { white-space: pre; overflow-wrap: normal; }
@@ -47,3 +45,6 @@
 .prose table { border-collapse: collapse; }
 .prose :is(td, th) { padding: 0.4rem 0.65rem; border: 1px solid var(--separator-strong); }
 }
+
+.component-slot [data-component] { min-height: 3rem; }
+.component-slot [data-run] { display: block; margin: 0 0 0.5rem auto; }

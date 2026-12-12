@@ -19,7 +19,7 @@ ts.typescriptDefaults.setCompilerOptions({
   allowSyntheticDefaultImports: true,
 });
 
-// The widget runtime supplies React and accepts CSS imports without resolving files.
+// Article components share the site React module.
 ts.typescriptDefaults.addExtraLib(`
   declare namespace React {
     type ReactNode = JSX.Element | string | number | boolean | null | undefined | Iterable<ReactNode>;
@@ -42,10 +42,9 @@ ts.typescriptDefaults.addExtraLib(`
     function useId(): string;
     const Fragment: FC<{ children?: ReactNode }>;
   }
-  declare namespace JSX { interface Element {} interface IntrinsicElements { [element: string]: any; } }
+  declare namespace JSX { interface Element {} interface ElementChildrenAttribute { children: {} } interface IntrinsicElements { [element: string]: any; } }
   declare module 'react' { export = React; }
-  declare module '*.css' {}
-`, 'file:///widget-environment.d.ts');
+`, 'file:///component-environment.d.ts');
 
 for (const dark of [false, true]) {
   const [background, foreground, line, cursor, comment, keyword, string, number, type] = dark

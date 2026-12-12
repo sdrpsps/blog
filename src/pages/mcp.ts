@@ -13,7 +13,7 @@ export const POST: APIRoute = ({ request, url }) => draftResponse(async () => {
   if (version !== null && !MCP_PROTOCOL_VERSIONS.some(supported => supported === version)) {
     return json({ error: '不支持此 MCP 协议版本。' }, 400);
   }
-  const { body, status } = await handleMcpMessage(env.DB, agent, await readJsonBody(request, 700_000));
+  const { body, status } = await handleMcpMessage(env.DB, agent, await readJsonBody(request, 2_000_000));
   if (body === undefined) return new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
   return json(body, status);
 });

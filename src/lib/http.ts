@@ -1,5 +1,4 @@
 import { BlogError, articleStatuses, articleViews, draftSchema, type Draft } from './blog.ts';
-import { widgetSchema } from './widgets.ts';
 
 class RequestError extends Error {
   readonly status: number;
@@ -52,19 +51,8 @@ export async function readJsonBody(request: Request, maxBytes: number): Promise<
 }
 
 export async function readDraft(request: Request) {
-  const result = draftSchema.safeParse(await readJsonBody(request, 700_000));
+  const result = draftSchema.safeParse(await readJsonBody(request, 2_000_000));
   if (!result.success) throw new RequestError(400, '请检查稿件字段和长度限制。');
-  return result.data;
-}
-
-export async function readWidgetBody(request: Request, slugFromPath?: string) {
-  const body = await readJsonBody(request, 250_000);
-  const input = slugFromPath && body && typeof body === 'object' && !Array.isArray(body)
-    ? { slug: slugFromPath, ...body } : body;
-  const result = widgetSchema.safeParse(input);
-  if (!result.success || (slugFromPath && result.data.slug !== slugFromPath)) {
-    throw new RequestError(400, '请检查组件标识、名称和源码长度。');
-  }
   return result.data;
 }
 
@@ -103,7 +91,6 @@ export function articleFilter(params: URLSearchParams) {
 export function articleOptions(params: URLSearchParams) {
   return {
     view: queryChoice(params, 'view', articleViews),
-    includeWidgets: queryChoice(params, 'include', ['widgets']) === 'widgets',
   };
 }
 
@@ -124,6 +111,7 @@ export function serializeDraft(draft: Draft) {
     owner: draft.owner,
     title: draft.title,
     markdown: draft.markdown,
+    diagnostics: draft.compiledComponents?.diagnostics ?? [],
     summary: draft.summary,
     tags: draft.tags,
     cover: draft.cover,

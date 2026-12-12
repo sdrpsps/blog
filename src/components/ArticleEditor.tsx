@@ -4,11 +4,22 @@ import { applyInsert, createArticleEditor, definitions, editorActions, isHttps, 
 import { markdownToTiptap, tiptapToMarkdown } from '../lib/editor-markdown';
 import '../styles/prose.css';
 import { EditorDialog, EditorSelect } from './EditorControls';
+import { ArticleComponents } from '../lib/admin/article-components';
+import { markdownLimit } from '../lib/component-markdown';
+import { ComponentIcon } from './ComponentToolbar';
+import { MarkdownPreviews } from './MarkdownPreviews';
+import { ComponentFields } from './ComponentFields';
+
+const starter = { code: `import { useState } from 'react';
+
+export default function Demo() {
+  const [count, setCount] = useState(0);
+  return <button type="button" onClick={() => setCount(count + 1)}>计数 {count}</button>;
+}`, css: 'button { color: var(--accent-text); }' };
 
 interface Props {
   errorMessage?: string;
   values: { slug: string; title: string; summary: string; markdown: string; tags: string; cover: string };
-  widgets: { slug: string; title: string }[];
   draftPath?: string;
   publicPath?: string;
   version?: string;
@@ -28,7 +39,7 @@ const icons = {
   video: 'M4 5h16v14H4zM10 9l5 3-5 3z',
   formula: 'M16 4h-3c-2 0-3 2-3 4l-1 8c0 2-1 4-3 4H4m3-9h9m0 4 4 5m0-5-4 5',
   equation: 'M4 5h16v14H4zM8 10h8m-8 4h8',
-  widget: 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z', plus: 'M12 5v14M5 12h14', down: 'm6 9 6 6 6-6',
+  plus: 'M12 5v14M5 12h14', down: 'm6 9 6 6 6-6',
 };
 const formatGroups = [
   [['bold', '加粗'], ['italic', '斜体'], ['strike', '删除线'], ['code', '行内代码'], ['link', '添加链接']],
@@ -46,8 +57,9 @@ function Icon({ name }: { name: keyof typeof icons }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>;
 }
 
-function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel) => void }) {
+function Toolbar({ editor, onInsert, library }: { editor: Editor; library: ArticleComponents; onInsert: (panel: Panel) => void }) {
   const more = useRef<HTMLDetailsElement>(null);
+  const [adding, setAdding] = useState(false);
   const [, refresh] = useReducer(count => count + 1, 0);
   useEffect(() => {
     const menu = more.current!;
@@ -55,9 +67,12 @@ function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel
       if (menu.open && !event.composedPath().includes(menu)) menu.open = false;
     };
     document.addEventListener('pointerdown', dismiss);
+    const cancelInsert = () => setAdding(false);
+    editor.on('update', cancelInsert);
     editor.on('transaction', refresh);
     return () => {
       document.removeEventListener('pointerdown', dismiss);
+      editor.off('update', cancelInsert);
       editor.off('transaction', refresh);
     };
   }, [editor]);
@@ -69,6 +84,8 @@ function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel
       'data-command': action,
       onClick() {
         more.current!.open = false;
+        if (action === 'component') return setAdding(!adding);
+        setAdding(false);
         if (action in actions) actions[action as keyof typeof actions]();
         else onInsert(prepareInsert(editor, action as Insert));
       },
@@ -98,7 +115,7 @@ function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel
       <span className="tool-sep" aria-hidden="true" />
       <div className="tool-group">
         <button type="button" className="tool-btn" {...command('image')}><Icon name="image" /> 插入图片</button>
-        <button type="button" className="tool-btn tool-accent" {...command('widget')}><Icon name="widget" /> 插入组件</button>
+        <button type="button" className="tool-btn" {...command('component')} aria-expanded={adding}><ComponentIcon /> 插入 React 组件</button>
         <details ref={more} className="editor-more" onKeyDown={event => {
           if (event.key !== 'Escape' || !event.currentTarget.open) return;
           event.preventDefault();
@@ -119,13 +136,22 @@ function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: (panel: Panel
         <button type="button" className="tool-btn" {...command('redo')} disabled={!editor.can().redo()} aria-label="重做" title="重做"><Icon name="redo" /></button>
       </div>
     </div>
+    {adding && <ComponentFields library={library} cancel={() => setAdding(false)} apply={(ref, create) => {
+      if (create) {
+        library.update(ref.name, starter);
+        library.openOnInsert = ref.name;
+      }
+      applyInsert(editor, prepareInsert(editor, 'component'), ref);
+      library.openOnInsert = undefined;
+      setAdding(false);
+    }} />}
     {editor.isActive('table') && <div className="editor-actions editor-table-tools" role="group" aria-label="编辑表格">
       {tableActions.map(([action, label]) => <button key={action} type="button" className={action === 'deleteTable' ? 'tool-btn tool-danger' : 'tool-btn'} {...command(action)}>{label}</button>)}
     </div>}
   </div>;
 }
 
-function InsertDialog({ editor, panel, widgets, close }: { editor: Editor; panel: Panel; widgets: Props['widgets']; close: () => void }) {
+function InsertDialog({ editor, panel, close }: { editor: Editor; panel: Panel; close: () => void }) {
   const [error, setError] = useState('');
   const { kind, attrs, position } = panel;
   const definition = definitions[kind];
@@ -133,7 +159,8 @@ function InsertDialog({ editor, panel, widgets, close }: { editor: Editor; panel
     close();
     editor.commands.focus(undefined, { scrollIntoView: false });
   }
-  return <EditorDialog title={`${position ? '编辑' : '添加'}${definition.label}`} onDismiss={dismiss}
+  const title = `${position ? '编辑' : '添加'}${definition.label}`;
+  return <EditorDialog title={title} onDismiss={dismiss}
     onSubmit={event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
@@ -149,14 +176,6 @@ function InsertDialog({ editor, panel, widgets, close }: { editor: Editor; panel
     <div className="editor-dialog-fields">
       {definition.fields.map(({ key, label, max, placeholder }) => {
         const field = { name: key, defaultValue: attrs[key] ?? '', maxLength: max, placeholder };
-        if (kind === 'widget' && key === 'name') return <div className="widget-picker-field" key={key}>
-          <span>{label}</span>
-          <EditorSelect searchable aria-label={label} {...field}>
-            <option value="" disabled>选择组件</option>
-            {widgets.map(widget => <option key={widget.slug} value={widget.slug}>{widget.title} · {widget.slug}</option>)}
-            {attrs.name && !widgets.some(widget => widget.slug === attrs.name) && <option value={attrs.name}>{attrs.name} · {attrs.name}</option>}
-          </EditorSelect>
-        </div>;
         return <label key={key}>{label}{kind === 'equation' ? <textarea {...field} /> : <input {...field} />}</label>;
       })}
     </div>
@@ -164,13 +183,16 @@ function InsertDialog({ editor, panel, widgets, close }: { editor: Editor; panel
   </EditorDialog>;
 }
 
-export default function ArticleEditor({ values, widgets, draftPath, publicPath, version, errorMessage }: Props) {
+export default function ArticleEditor({ values, draftPath, publicPath, version, errorMessage }: Props) {
   const form = useRef<HTMLFormElement>(null);
   const metaForm = useRef<HTMLFormElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const source = useRef<HTMLTextAreaElement>(null);
   const original = useRef(values.markdown);
   const dirty = useRef(false);
+  const [library] = useState(() => new ArticleComponents());
+  const [preview, setPreview] = useState(values.markdown);
+  const timer = useRef(0);
   const [editor, setEditor] = useState<Editor>();
   const [visual, setVisual] = useState(true);
   const [panel, setPanel] = useState<Panel>();
@@ -180,26 +202,40 @@ export default function ArticleEditor({ values, widgets, draftPath, publicPath, 
   const cover = meta.cover.trim();
 
   useLayoutEffect(() => {
-    const instance = createArticleEditor(surface.current!, original.current,
+    const body = library.load(original.current);
+    if (body === undefined) setVisual(false);
+    const instance = createArticleEditor(surface.current!, body ?? '',
       (kind, attrs, position) => setPanel(prepareInsert(instance, kind, attrs, position)),
-      () => { dirty.current = true; setError(''); });
+      () => { dirty.current = true; setError(''); }, library);
     setEditor(instance);
-    return () => instance.destroy();
+    return () => { clearTimeout(timer.current); instance.destroy(); library.closeEditors(); };
   }, []);
 
   function syncMarkdown() {
-    if (visual && editor && dirty.current) {
-      original.current = tiptapToMarkdown(editor.getJSON() as Parameters<typeof tiptapToMarkdown>[0]);
+    if (visual && editor && (dirty.current || library.changed.size)) {
+      const body = dirty.current ? tiptapToMarkdown(editor.getJSON() as Parameters<typeof tiptapToMarkdown>[0]) : undefined;
+      original.current = library.appendTo(body);
       source.current!.value = original.current;
       dirty.current = false;
     }
   }
   function switchMode(next: boolean) {
     if (next === visual || !editor) return;
-    if (!next) syncMarkdown();
-    else if (source.current!.value !== original.current) {
+    clearTimeout(timer.current);
+    if (!next) {
+      syncMarkdown();
+      library.closeEditors();
+      setPanel(undefined);
+      setPreview(original.current);
+    } else {
+      const body = library.load(source.current!.value);
+      if (body === undefined) {
+        setError('请先在 Markdown 源码中修正文末的组件定义、位置或重复标识。草稿仍可保存。');
+        return;
+      }
       original.current = source.current!.value;
-      editor.commands.setContent(markdownToTiptap(original.current), { emitUpdate: false });
+      editor.commands.setContent(markdownToTiptap(body), { emitUpdate: false });
+      library.listeners.forEach(group => group.forEach(run => run()));
       dirty.current = false;
     }
     setVisual(next);
@@ -231,7 +267,7 @@ export default function ArticleEditor({ values, widgets, draftPath, publicPath, 
       const markdown = source.current!;
       if (!markdown.value.trim() || markdown.value.length > markdown.maxLength) {
         event.preventDefault();
-        setError(markdown.value.trim() ? '正文超出 100,000 字符上限。' : '请输入文章正文。');
+        setError(markdown.value.trim() ? '正文超出 300,000 字符上限。' : '请输入文章正文。');
         if (visual) editor?.commands.focus();
         else markdown.focus();
       }
@@ -262,10 +298,15 @@ export default function ArticleEditor({ values, widgets, draftPath, publicPath, 
             </div>
           </div>
         </div>
-        {editor && visual && <Toolbar editor={editor} onInsert={setPanel} />}
+        {editor && visual && <Toolbar editor={editor} onInsert={setPanel} library={library} />}
         <div className="article-editor-body">
           <div className="editor-surface" ref={surface} hidden={!visual} />
-          <textarea ref={source} name="markdown" hidden={visual} defaultValue={values.markdown} className="markdown-editor" aria-label="Markdown 正文" rows={16} maxLength={100000} spellCheck={false} placeholder="开始写正文…" onChange={() => setError('')} />
+          <textarea ref={source} name="markdown" hidden={visual} defaultValue={values.markdown} className="markdown-editor" aria-label="Markdown 正文" rows={16} maxLength={markdownLimit} spellCheck={false} placeholder="开始写正文…" onChange={() => {
+            setError('');
+            clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => setPreview(source.current!.value), 250);
+          }} />
+          {!visual && <MarkdownPreviews markdown={preview} />}
           {error && <p className="form-error" role="alert">{error}</p>}
         </div>
       </div>
@@ -283,6 +324,6 @@ export default function ArticleEditor({ values, widgets, draftPath, publicPath, 
         {(isHttps(cover) || isLocal(cover)) && <img className="editor-cover" alt="封面预览" src={cover} />}
       </div>
     </EditorDialog>
-    {editor && panel && <InsertDialog editor={editor} panel={panel} widgets={widgets} close={() => setPanel(undefined)} />}
+    {editor && panel && <InsertDialog editor={editor} panel={panel} close={() => setPanel(undefined)} />}
   </>;
 }

@@ -3,11 +3,8 @@ import hljs from 'highlight.js/lib/common';
 import rehypeKatex from 'rehype-katex';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import remarkParse from 'remark-parse';
+import { parser as markdownParser, componentReference, componentProps, definitionMeta } from './component-markdown.ts';
 import remarkRehype from 'remark-rehype';
-import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 
 const text = value => ({ type: 'text', value });
@@ -77,7 +74,7 @@ function splitCaptionedImages(children) {
   return blocks;
 }
 
-const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkRehype, { clobberPrefix: '' })
+const parser = markdownParser().use(remarkRehype, { clobberPrefix: '' })
   .use(rehypeSanitize, {
     ...defaultSchema,
     clobber: ['name'],
@@ -89,17 +86,19 @@ const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(rem
   .use(rehypeKatex)
   .use(rehypeStringify, { allowDangerousHtml: true });
 
-/** @typedef {{type: 'widget', name: string, caption: string | null, props: Record<string, string>}} WidgetSegment */
-/** @typedef {{type: 'html', html: string} | WidgetSegment} ArticleSegment */
+/** @typedef {{type: 'component', name: string, caption: string | null, props: Record<string, string>}} ComponentSegment */
+/** @typedef {{type: 'html', html: string} | ComponentSegment} ArticleSegment */
 
 /** @param {string} markdown */
 export async function renderMarkdown(markdown) {
   const slugger = new GithubSlugger();
   /** @type {{id: string, text: string, level: number}[]} */
   const headings = [];
-  const tree = await parser.run(parser.parse(markdown));
-  /** @type {Map<object, WidgetSegment>} */
-  const widgets = new Map();
+  const document = parser.parse(markdown);
+  document.children = document.children.filter(node => node.type !== 'code' || !definitionMeta.test(node.meta ?? ''));
+  const tree = await parser.run(document);
+  /** @type {Map<object, ComponentSegment>} */
+  const components = new Map();
   visit(tree, 'element', (node, index, parent) => {
     if (/^h[1-6]$/.test(node.tagName) && !node.properties.id) {
       const label = nodeText(node);
@@ -172,13 +171,9 @@ export async function renderMarkdown(markdown) {
     if (node.tagName !== 'p' || node.children.length !== 1 || link?.type !== 'element' || link.tagName !== 'a') return;
     const label = nodeText(link);
     const href = String(link.properties.href ?? '');
-    if (parent === tree && (label === '!widget' || label.startsWith('!widget: '))) {
-      const match = /^([a-z0-9][a-z0-9-]{0,48})(?:\?([^\r\n]*))?$/.exec(href);
-      if (!match) return;
-      const [, name, query] = match;
-      const props = Object.fromEntries([...new URLSearchParams(query)].slice(0, 12)
-        .filter(([key]) => !['__proto__', 'constructor', 'prototype'].includes(key)));
-      widgets.set(node, { type: 'widget', name, caption: label.slice(9).trim() || null, props });
+    const ref = parent === tree && componentReference(label, href);
+    if (ref) {
+      components.set(node, { type: 'component', name: ref.name, caption: ref.caption || null, props: componentProps(ref.query) });
       return 'skip';
     }
     if (label.startsWith('!video: ') && /^https:\/\//i.test(href)) {
@@ -199,25 +194,13 @@ export async function renderMarkdown(markdown) {
     if (html.trim()) segments.push({ type: 'html', html });
   }
   for (const [index, node] of tree.children.entries()) {
-    const widget = widgets.get(node);
-    if (!widget) continue;
+    const component = components.get(node);
+    if (!component) continue;
     appendHtml(index);
-    segments.push(widget);
+    segments.push(component);
     start = index + 1;
   }
   appendHtml(tree.children.length);
   const html = segments.map(segment => segment.type === 'html' ? segment.html : '').join('');
   return { html, headings, segments };
-}
-
-/** @typedef {{slug: string, caption: string | null, exportName: string | null, props: Record<string, string>}} WidgetRef */
-
-/** @param {string} markdown @returns {Promise<WidgetRef[]>} */
-export async function extractWidgetRefs(markdown) {
-  const { segments } = await renderMarkdown(markdown);
-  return segments.flatMap(segment => {
-    if (segment.type !== 'widget') return [];
-    const { export: exportName, ...props } = segment.props;
-    return [{ slug: segment.name, caption: segment.caption, exportName: exportName || null, props }];
-  });
 }

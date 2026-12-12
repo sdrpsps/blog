@@ -1,13 +1,14 @@
-import { and, asc, desc, eq, exists, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createDb, posts, publicationEvents, revisions, type PublicationAction } from '../db/index.ts';
-import { extractWidgetRefs } from './markdown.mjs';
+import { compileComponents } from './component-compiler.ts';
+import { markdownLimit, parseComponents } from './component-markdown.ts';
 
 export const slugSchema = z.string().max(180).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/);
 export const draftSchema = z.object({
   slug: slugSchema,
   title: z.string().trim().min(1).max(200),
-  markdown: z.string().min(1).max(100_000).refine(value => value.trim().length > 0),
+  markdown: z.string().min(1).max(markdownLimit).refine(value => value.trim().length > 0),
   summary: z.string().trim().max(500).nullish().transform(value => value || null),
   tags: z.array(z.string().trim().min(1).max(40)).max(12).default([])
     .transform(values => [...new Set(values)]),
@@ -25,7 +26,7 @@ const revisionFields = {
   version: revisions.id, title: revisions.title, summary: revisions.summary,
   tags: revisions.tags, cover: revisions.cover, createdAt: revisions.createdAt,
 };
-const contentFields = { ...revisionFields, markdown: revisions.markdown };
+const contentFields = { ...revisionFields, markdown: revisions.markdown, compiledComponents: revisions.compiledComponents };
 const draftSummaryFields = {
   id: posts.id, owner: posts.owner, publicVersion: posts.publicVersion,
   version: revisions.id, title: revisions.title, createdAt: revisions.createdAt,
@@ -47,7 +48,7 @@ export function listPublic(d1: D1Database) {
 }
 
 export async function getPublic(d1: D1Database, slug: string) {
-  const post = await createDb(d1).select({ ...publicFields, markdown: revisions.markdown }).from(posts)
+  const post = await createDb(d1).select({ ...publicFields, markdown: revisions.markdown, compiledComponents: revisions.compiledComponents }).from(posts)
     .innerJoin(revisions, eq(revisions.id, posts.publicVersion)).where(eq(posts.slug, slug)).limit(1).get();
   return post ?? null;
 }
@@ -117,30 +118,6 @@ export async function getArticle(d1: D1Database, lookup: ArticleLookup, view: Ar
   };
 }
 
-export async function findArticlesUsingWidget(d1: D1Database, widgetSlug: string) {
-  const rows = await createDb(d1).select({
-    id: posts.id, slug: posts.slug, draftVersion: posts.draftVersion, publicVersion: posts.publicVersion,
-    version: revisions.id, title: revisions.title, markdown: revisions.markdown,
-  }).from(posts).innerJoin(revisions, and(eq(revisions.postId, posts.id),
-    or(eq(revisions.id, posts.draftVersion), eq(revisions.id, posts.publicVersion))))
-    .orderBy(asc(posts.slug)).all();
-  const usages = new Map<string, {
-    id: string; slug: string; title: string; hasPublishedVersion: boolean; inDraft: boolean; inPublished: boolean;
-  }>();
-  for (const row of rows) {
-    const prior = usages.get(row.id);
-    const inDraft = row.version === row.draftVersion;
-    const references = (await extractWidgetRefs(row.markdown)).some(ref => ref.slug === widgetSlug);
-    usages.set(row.id, {
-      id: row.id, slug: row.slug, title: inDraft ? row.title : prior?.title ?? row.title,
-      hasPublishedVersion: row.publicVersion !== null,
-      inDraft: Boolean(prior?.inDraft || (references && inDraft)),
-      inPublished: Boolean(prior?.inPublished || (references && row.version === row.publicVersion)),
-    });
-  }
-  return [...usages.values()].filter(row => row.inDraft || row.inPublished);
-}
-
 export async function sha256(value: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -165,7 +142,7 @@ export async function createDraft(d1: D1Database, draft: DraftInput, owner: stri
   try {
     await db.batch([
       db.insert(posts).values({ id, slug, owner, idempotencyKey: key, requestHash: hash, createdAt: now, updatedAt: now }),
-      db.insert(revisions).values({ ...content, id: version, postId: id, actor: owner, createdAt: now }),
+      db.insert(revisions).values({ ...content, compiledComponents: compileComponents(content.markdown), id: version, postId: id, actor: owner, createdAt: now }),
     ]);
   } catch (error) {
     if (key) {
@@ -191,12 +168,16 @@ export async function updateDraft(
   if (!current) throw new BlogError(404, '找不到稿件。');
   if (current.slug !== input.slug) throw new BlogError(409, '稿件建立后，公开路径固定。');
   const { title, markdown, summary, tags, cover } = input;
+  // Migration keeps revision IDs, so a pre-migration tab may still hold a matching ETag.
+  if (current.markdown.includes('react-component=') && markdown.includes('!widget') && parseComponents(markdown, '!widget').refs.length) {
+    throw new BlogError(409, '组件格式已更新，请重新读取最新草稿并合并改动。');
+  }
   const version = crypto.randomUUID();
   const now = new Date().toISOString();
   // Compare-and-insert must be one statement; the trigger advances the draft in the same write.
   const saved = await createDb(d1).all<{ id: string }>(sql`
-    INSERT INTO ${revisions}(id, post_id, title, markdown, summary, tags, cover, actor, created_at)
-    SELECT ${version}, ${id}, ${title}, ${markdown}, ${summary}, ${sql.param(tags, revisions.tags)}, ${cover}, ${actor}, ${now}
+    INSERT INTO ${revisions}(id, post_id, title, markdown, summary, tags, cover, actor, created_at, compiled_components)
+    SELECT ${version}, ${id}, ${title}, ${markdown}, ${summary}, ${sql.param(tags, revisions.tags)}, ${cover}, ${actor}, ${now}, ${JSON.stringify(compileComponents(markdown))}
     FROM ${posts} WHERE ${posts.id} = ${id} AND ${posts.draftVersion} = ${expected}
     RETURNING id
   `);
@@ -229,6 +210,13 @@ export async function changePublication(
   const db = createDb(d1);
   const now = new Date().toISOString();
   const next = action === 'unpublish' ? null : version;
+  if (next !== null) {
+    const target = await db.select({ build: revisions.compiledComponents, markdown: revisions.markdown }).from(revisions)
+      .where(and(eq(revisions.postId, id), eq(revisions.id, next))).get();
+    if (!target) throw new BlogError(409, '预览版本已变化，请重新核对。');
+    const error = (target.build ?? compileComponents(target.markdown)).diagnostics.find(d => d.severity === 'error');
+    if (error) throw new BlogError(400, `第 ${error.line} 行 ${error.name}：${error.message}`);
+  }
   const guard = action === 'publish' ? eq(posts.draftVersion, version)
     : action === 'restore' ? exists(db.select({ id: publicationEvents.id }).from(publicationEvents)
       .where(and(eq(publicationEvents.postId, id), eq(publicationEvents.version, version))))
@@ -257,7 +245,7 @@ export function formatDay(value: string) {
 export function extractExcerpt(markdown: string, maxChars = 128): string {
   const prose = markdown
     .replace(/^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\1[ \t]*$|$(?![\s\S]))/gm, '')
-    .replace(/^[ \t]*(?:\[!(?:video:|widget(?:\]|:)).*|#{1,6}[ \t].*|[-*_]{3,}[ \t]*)$/gm, '')
+    .replace(/^[ \t]*(?:\[!(?:video:|react-component(?:\]|:)).*|#{1,6}[ \t].*|[-*_]{3,}[ \t]*)$/gm, '')
     .replace(/^[ \t]*(?:>[ \t]?|[-*+][ \t]+|\d+\.[ \t]+)/gm, '')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, (match, label: string) => match.startsWith('!') ? '' : label)
     .replace(/[`*]|~~/g, '')

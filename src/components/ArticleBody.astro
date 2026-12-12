@@ -1,16 +1,13 @@
 ---
-import { env } from 'cloudflare:workers';
-import { getWidgetsBySlugs } from '../lib/widgets';
+import ArticleComponents from './ArticleComponents.astro';
+import type { ComponentBuild } from '../lib/component-markdown';
 import { renderMarkdown } from '../lib/markdown.mjs';
-import WidgetBlock from './widgets/WidgetBlock.astro';
 import '../styles/article.css';
 import '../styles/prose.css';
 import 'katex/dist/katex.min.css';
-interface Props { markdown: string; cover?: string | null; }
-const { markdown, cover } = Astro.props;
+interface Props { markdown: string; cover?: string | null; build?: ComponentBuild | null; preview?: boolean; }
+const { markdown, cover, build, preview } = Astro.props;
 const { segments, headings } = await renderMarkdown(markdown);
-const slugs = segments.flatMap(segment => segment.type === 'widget' ? [segment.name] : []);
-const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefined;
 ---
 {cover && <figure class="article-cover-figure"><img class="post-cover" src={cover} alt="" decoding="async" /></figure>}
 <div class="reading-grid">
@@ -47,11 +44,19 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
       <div class="prose">
         {segments.map(segment => segment.type === 'html'
           ? <Fragment set:html={segment.html} />
-          : <WidgetBlock name={segment.name} caption={segment.caption} props={segment.props} widget={widgets?.get(segment.name)} />)}
+          : <figure class="component-slot">
+              {preview && <button type="button" class="btn-secondary btn-sm" data-run aria-label={`重新运行 ${segment.name}`}>重新运行</button>}
+              <div data-component={segment.name} data-props={JSON.stringify(segment.props)}
+                data-error={preview ? build?.diagnostics.find(d => d.severity === 'error' && d.name === segment.name)?.message : undefined}>
+                <noscript>开启 JavaScript 后可使用此交互组件。</noscript>
+              </div>
+              {segment.caption && <figcaption class="component-caption">{segment.caption}</figcaption>}
+            </figure>)}
       </div>
     </div>
   </div>
 </div>
+{segments.some(segment => segment.type === 'component') && <ArticleComponents {build} />}
 <script>
   const panel = document.querySelector<HTMLDialogElement>('[data-toc-panel]');
   const trigger = document.querySelector<HTMLButtonElement>('[data-toc-trigger]');

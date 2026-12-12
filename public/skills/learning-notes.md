@@ -5,6 +5,12 @@
 
 ---
 
+## 先确认任务和版本
+
+- **仅要求审核时只读**。默认检查最新草稿，指定线上版本时读 `published`。说明所读版本，按重要性列出问题位置、依据、影响和修改建议。没有发现也说明检查范围及未验证项。不改稿、不保存、不发布。
+- 核对概念、推导、例子、边界条件、教学假设与生产事实。逐一对照正文、引用参数、导出、算法、实际展示结果和样式，区分确定问题与需要作者确认的判断。静态审核不宣称已经操作过演示。
+- 仅在明确要求修改时动笔。尊重原意与个人语气，不虚构经历、误区、观点、数字或资料来源。修改范围外的正文、组件和元数据都应保留。
+
 ## 一、核心目标与读者假设
 
 - **写给「半年后已经完全忘光细节的自己」**，而不是写一份标准化的教科书或给外人看的术语大全。
@@ -23,7 +29,7 @@
 
 ## 三、原生 SSR 标签速查（优先使用，零客户端 JS）
 
-博客正文由服务端渲染，**能用原生 Markdown 表达的内容不要写成 React 组件**（React 组件运行在客户端 iframe 中，不会被 SSR 进主页面 HTML）：
+博客正文由服务端渲染，**能用原生 Markdown 表达的内容不要写成 React 组件**（关键结论、示例输入和预期结果应写在正文，便于无脚本阅读和搜索收录）：
 
 | 需求 | 原生语法 | 说明 |
 | :--- | :--- | :--- |
@@ -32,30 +38,62 @@
 | **数学公式** | 行内 `$E=mc^2$`，块级 `$$...$$` | KaTeX 服务端渲染 |
 | **表格与代码** | 标准 GFM 表格、围栏代码块 | 表格自动带横向滚动容器，代码自动语法高亮 |
 | **带题注图片** | `![说明](url)` 单独成段 | 自动渲染为居中 `<figure>` + `<figcaption>` |
-| **React 交互组件** | `[!widget: 说明](slug?export=Name&k=v)` | 单独成段，仅在真正需要动态推演或步进交互时使用 |
+| **React 交互组件** | `[!react-component: 说明](slug?export=Name&k=v)` | 单独成段，仅在真正需要动态推演或步进交互时使用 |
 
 ---
 
 ## 四、React 交互组件设计规范
 
-1. **先查再写，避免重复造轮子**：
-   - MCP 接入：先调用 `list_widgets` 查看全站已有组件及其 `exports` 导出列表；
-   - REST 接入：先调用 `GET /api/v1/widgets` 查看 `items[].exports`；
-   - 修改已有组件前先调用 `get_widget` 检查 `usedBy` 与 `etag`（组件更新会立即影响所有引用它的文章）。
+1. **先读全文**。一次读取文章 Markdown，核对每处引用、参数与文末定义。优先复用本篇已有的函数导出。
 2. **单一职责**：每个组件只解决一个核心理解难点，不做复杂的算法调试面板。
 3. **上下文自包含**：依赖前文规则或词表的对比/编码组件，直接在组件内展示对应规则与词表，避免读者上下翻找。
 4. **算法与 UI 分离 + 动态计算**：单文件 TSX 内分为「纯算法层（零 React/DOM 依赖）」和「React UI 层」，动态计算演示步骤，拒绝硬编码假数据；修改前对核心算法做验证。
 5. **自然语言步进解释**：每一步交互配 1–2 句自然语言解释「为什么这一步这么做」，控件统一提供 `上一轮 / 下一轮 / 重置`。
 6. **技术约束与无障碍**：
-   - 仅支持导入 `react`（含 Hooks），CSS 单独填在 `css` 字段，不支持其他 npm 包或本地模块；
+   - 仅支持导入 `react`（含 Hooks），CSS 写在文末同名围栏，不支持其他 npm 包或本地模块；
    - 复用宿主注入的主题 CSS 变量：`--bg-grouped`、`--bg-cell`、`--bg-elevated`、`--label`、`--label-2`、`--label-3`、`--accent`、`--accent-fill`、`--accent-on-fill`、`--accent-text`、`--separator`、`--separator-strong`；
    - 所有按钮与交互控件保持至少 `44 × 44 px` 触控区，兼容浅色/深色模式（对比度 >= 4.5:1）、移动端窄屏与 `prefers-reduced-motion`；
    - 注意样式优先级（例如 `.card p { margin: 0 }` 会覆盖 `.footnote` 的 `margin-top`，需用同级或更高优先级选择器）。
 
 ---
 
-## 五、投稿与协作流程
+## 五、完整 Markdown 示例
 
-- **MCP 入口**：`https://bytespark.me/mcp`（需 Bearer Token），可用 `list_articles`、`get_article`、`create_draft`、`update_draft`、`list_widgets`、`get_widget`、`create_widget`、`update_widget`。
-- **REST OpenAPI 定义**：`https://bytespark.me/openapi.yaml`（需 Bearer Token）。
-- 文章修改均保存为**草稿**，由站主在 `/admin` 预览确认后手动发布。
+正文每处引用前后空一行，放在顶层独立段落。文末集中放定义，之后不再写正文。标识用 1–49 位小写字母、数字或连字符，首位不能是连字符。每个标识一份 TSX，可加一份同名 CSS。普通代码示例不加 `react-component=`。不使用 MDX。
+
+````markdown
+初始值是 2。按一次按钮，数值会增加到 3。
+
+[!react-component: 试着加一](counter?export=Counter&start=2)
+
+下面从 0 开始，两个计数器可以独立操作。
+
+[!react-component](counter)
+
+```tsx react-component=counter
+import { useState } from 'react';
+
+export function Counter({ start = '0' }: { start?: string }) {
+  const [n, setN] = useState(Number(start));
+  return <button type="button" onClick={() => setN(n + 1)}>加一 · {n}</button>;
+}
+export default Counter;
+```
+
+```css react-component=counter
+button { min-width: 44px; min-height: 44px; color: var(--label); background: var(--bg-cell); }
+```
+````
+
+- `export` 选择命名导出，省略时使用默认导出。查询参数按 URL 编码，最多取前 12 项，其他参数作为字符串传入，自行转换数值。重复引用共享源码，状态各自独立。
+- Shadow DOM 只隔离样式，预览会自动执行同页脚本。只写可信代码，禁止包含密钥、访问站点凭据、发起外部请求或操作组件外的页面。清理计时器与监听器。样式使用 `:host`、局部类名和主题变量。
+- 可视化编辑器的「插入 React 组件」支持搜索本篇已有组件或新建，选择具名组件会自动写入 `export`。在「更多操作」中编辑、复制或移除当前引用会保留文末源码。
+- 独立演示用不同标识。多个演示确实需要同一份算法或数据时，在同一个 TSX 围栏中写公共函数、导出多个组件，用 `export` 选择。不要跨围栏导入。修改共享定义时逐一审核受影响的引用。
+- 在正文原位切换「组件 / 源码」。修改 TSX 或 CSS 直接进入当前编辑稿，会影响共用该定义的全部实例，也可以直接改完整 Markdown。停笔约 250ms 自动预览，「重新运行」只重置该实例。逐处检查引用与交互，确认无脚本时正文也能独立说明结论。
+
+## 六、投稿与协作流程
+
+1. MCP `https://bytespark.me/mcp` 使用 Bearer Token。先读 `blog://guide/writing` 和 `blog://guide/react-components`。通过 `list_articles` 查找，`get_article` 用 id 或 slug 一次读完整 Markdown 与 `diagnostics`。默认 `draft`，线上版本用 `view: "published"`。
+2. 明确要求改稿时，重读最新草稿并合并未发布改动，`update_draft` 传 `expectedVersion = draftVersion`。`changes` 只给修改字段，若改 Markdown 必须传含全部定义的完整 `markdown`，上限 300,000 字符。新稿用 `create_draft` 并提供幂等键。
+3. REST 见 [OpenAPI](https://bytespark.me/openapi.yaml)。`GET /api/v1/articles/{slug}` 读取，`PATCH /api/v1/drafts/{id}` 带最新草稿的 `If-Match` 和全部输入字段，保留固定 slug。冲突时重读、合并，不能直接覆盖。
+4. 保存后核对 `diagnostics` 的级别、行号、组件标识和消息。缺失定义、重复、编译失败和引用导出不存在等错误可以存草稿，会阻止发布和恢复。未引用定义是警告，不能擅自删除。站主在 `/admin` 确认后发布。历史版本与其组件一起恢复。

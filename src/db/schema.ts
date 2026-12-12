@@ -1,3 +1,4 @@
+import type { ComponentBuild } from '../lib/component-markdown.ts';
 import { desc, sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, unique, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
@@ -29,6 +30,7 @@ export const revisions = sqliteTable('revisions', {
   postId: text('post_id').notNull().references(() => posts.id),
   title: text('title').notNull(),
   markdown: text('markdown').notNull(),
+  compiledComponents: text('compiled_components', { mode: 'json' }).$type<ComponentBuild>(),
   summary: text('summary'),
   tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default([]),
   cover: text('cover'),
@@ -48,17 +50,6 @@ export const publicationEvents = sqliteTable('publication_events', {
   index('publication_events_by_post').on(t.postId, desc(t.id)),
   index('idx_publication_events_post_version').on(t.postId, t.version).where(sql`${t.version} IS NOT NULL`),
 ]);
-
-export const widgets = sqliteTable('widgets', {
-  slug: text('slug').primaryKey(),
-  title: text('title').notNull(),
-  code: text('code').notNull(),
-  css: text('css').notNull().default(''),
-  updatedBy: text('updated_by').notNull(),
-  createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull(),
-}, t => [index('idx_widgets_updated').on(desc(t.updatedAt), t.slug)]);
-
 
 export const agentTokens = sqliteTable('agent_tokens', {
   id: text('id').primaryKey(),
