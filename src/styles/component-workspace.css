@@ -35,7 +35,8 @@ html:has(.component-studio[open]) { overflow: hidden; }
 .studio-actions .btn-primary:disabled { color: var(--label-3); background: var(--bg-grouped); cursor: not-allowed; }
 .studio-problem, .code-error { padding: 0.55rem 1rem; font-size: 0.875rem; color: var(--danger); background: var(--danger-fill); overflow-wrap: anywhere; }
 .studio-panes { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); padding: 0.875rem 1rem 0; }
-.studio-divider { display: grid; place-items: center; cursor: col-resize; touch-action: none; user-select: none; }
+.studio-divider { display: grid; place-items: center; cursor: col-resize; touch-action: none; }
+.studio-divider, .studio-panes:has(> .studio-divider:active) { -webkit-user-select: none; user-select: none; }
 .studio-divider::before { content: ''; width: 4px; height: 2.6rem; background: var(--separator-strong); border-radius: var(--radius-pill); }
 .studio-divider:is(:focus-visible, :hover, :active)::before { background: var(--accent); }
 .component-code, .studio-right {

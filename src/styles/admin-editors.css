@@ -64,7 +64,7 @@
   border-color: transparent;
 }
 .article-editor-form input.article-editor-title:is(:hover, :focus) { border-color: transparent; border-bottom-color: var(--separator-strong); }
-.article-editor-form input.article-editor-title:focus { border-bottom-color: var(--accent); box-shadow: none; }
+.article-editor-form input.article-editor-title:focus { border-bottom-color: var(--accent); outline: none; box-shadow: none; }
 .article-editor-title::placeholder { color: var(--label-3); opacity: 1; }
 .article-meta-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--separator); }
 .article-meta-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -201,11 +201,13 @@
   line-height: 1.78;
   padding: 0.5rem 0;
   border: 0;
+  outline: none;
+  box-shadow: none;
   background: transparent;
   resize: vertical;
 }
 .tiptap-prose { max-width: none; width: 100%; margin-inline: 0; min-height: 55dvh; padding-block: 0.5rem 2rem; outline: none; }
-.tiptap-prose:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); }
+.article-editor-body :is(.tiptap-prose, .markdown-editor) { caret-color: var(--accent-text); }
 .tiptap-prose .is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--label-3); float: inline-start; height: 0; pointer-events: none; }
 .tiptap-prose .tableWrapper { max-width: 100%; overflow-x: auto; margin-bottom: 1.5rem; }
 .tiptap-prose table { min-width: max-content; }

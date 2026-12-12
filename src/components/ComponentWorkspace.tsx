@@ -199,7 +199,12 @@ function Workspace({ library, initial, selected, action, usages, select, cancel,
       {ready && <CodePane initial={source} name={name} autoFocus={!showPreview} selectTemplate={!selected} entry={active} change={setSource} error={issue} />}
       <div className="studio-divider" role="separator" aria-label="调整代码区域宽度" aria-orientation="vertical" tabIndex={0}
         aria-valuemin={35} aria-valuemax={65} aria-valuenow={split}
-        onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e => {
+        onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          event.preventDefault();
+          event.currentTarget.focus({ preventScroll: true });
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }} onPointerMove={e => {
           if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
           const bounds = e.currentTarget.parentElement!.getBoundingClientRect();
           resize((e.clientX - bounds.left) * 100 / bounds.width);
