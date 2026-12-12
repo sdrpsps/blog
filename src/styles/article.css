@@ -195,20 +195,26 @@
   body:has(.article-toc) {
     --dock-gap: 0.5rem;
     --dock-side: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
-    --dock-width: min(24rem, calc(100% - 2 * var(--dock-side)));
-    --dock-edge: calc((100% - var(--dock-width)) / 2);
+    --dock-clearance: calc(var(--dock-side) + var(--dock-size) + var(--dock-gap));
+    --dock-width: min(24rem, calc(100% - var(--dock-side) - var(--dock-clearance)));
     --dock-bottom: calc(0.5rem + env(safe-area-inset-bottom));
   }
   body:has(.article-toc) .site-nav {
-    inset: auto auto var(--dock-bottom) var(--dock-edge);
-    width: calc(var(--dock-width) - var(--dock-size) - var(--dock-gap));
-    max-width: none;
+    inset: auto max(var(--dock-clearance), calc((100% - var(--dock-width)) / 2)) var(--dock-bottom) auto;
+    width: var(--dock-width);
     margin-inline: 0;
   }
   body:has(.article-toc) .reading-aside {
-    inset: auto var(--dock-edge) var(--dock-bottom) auto;
+    inset: auto var(--dock-side) var(--dock-bottom) auto;
     width: var(--dock-size);
     height: var(--dock-size);
+  }
+  @media (min-width: 768px) {
+    body:has(.article-toc) .reading-aside {
+      width: 48px;
+      height: 48px;
+      bottom: calc(var(--dock-bottom) + 8px);
+    }
   }
   @media (width < 360px) {
     body:has(.article-toc):has(.site-nav > a:nth-child(5)) {
