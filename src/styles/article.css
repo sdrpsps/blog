@@ -230,7 +230,7 @@
 }
 @media (width < 1220px) {
   html:has(.article-toc) { scrollbar-gutter: stable; }
-  body:has(.article-toc[open]:not([data-closing])) { overflow: hidden; }
+  body:has(.article-toc[open]) { overflow: hidden; }
 }
 @media (min-width: 900px) and (width < 1220px) {
   body:has(.toc-trigger) .reading-progress { display: none; }
@@ -318,11 +318,14 @@
   .toc-trigger { background: var(--bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
-@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-up {
+  from { transform: translate3d(0, var(--sheet-height), 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
 @keyframes sheet-fade { from { opacity: 0; } }
 @keyframes sheet-down {
-  from { transform: var(--sheet-exit-from, none); }
-  to { transform: translateY(100%); }
+  from { transform: translate3d(0, var(--sheet-exit-from), 0); }
+  to { transform: translate3d(0, var(--sheet-height), 0); }
 }
 @keyframes sheet-fade-out {
   from { opacity: var(--sheet-backdrop-from, 1); }
@@ -336,22 +339,27 @@
   :is(.toc-trigger, .toc-close) { transition: transform 120ms var(--ease-feedback), background-color 150ms var(--ease-feedback); }
   :is(.toc-trigger, .toc-close):active { transform: scale(0.975); }
   @media (width < 1220px) {
+    .article-toc[open] { transform: translate3d(0, 0, 0); }
     .article-toc[open][data-opening] { animation: sheet-up 0.48s var(--ease-structure) both; }
-    .article-toc[open][data-opening]::backdrop { animation: sheet-fade 0.38s var(--ease-structure) both; }
+    .article-toc[open][data-opening]::backdrop { animation: sheet-fade 0.38s ease-in-out both; }
     .article-toc[open][data-dragging] { animation: none; transition: none; }
     .article-toc[open][data-dragging]::backdrop { animation: none; transition: none; opacity: var(--sheet-backdrop-opacity, 1); }
     .article-toc[open][data-settling] { animation: none; transition: transform 0.36s var(--ease-structure); }
     .article-toc[open][data-settling]::backdrop { animation: none; transition: opacity 0.32s var(--ease-structure); opacity: 1; }
     .article-toc[open][data-closing] {
+      --sheet-exit-ease: cubic-bezier(0.32, 0.1, 0.4, 1);
       pointer-events: none;
-      animation: sheet-down 0.36s var(--ease-structure) forwards;
+      animation: sheet-down 0.36s var(--sheet-exit-ease) both;
     }
-    .article-toc[open][data-closing]::backdrop { animation: sheet-fade-out 0.32s var(--ease-structure) forwards; }
+    .article-toc[open][data-closing]::backdrop { animation: sheet-fade-out 0.32s var(--sheet-exit-ease) both; }
+    html.toc-sheet-open {
+      --toc-recede: cubic-bezier(0.28, 0.12, 0.32, 1);
+    }
     :is(.post-heading, .article-cover-figure, .article-card, .comments-card, .preview-tools, .site-footer) {
-      transition: transform 0.38s var(--ease-structure), background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure);
+      transition: transform 0.38s var(--toc-recede, var(--ease-structure)), background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure);
     }
     body:has(.article-toc) .site-nav, .toc-trigger {
-      transition: transform 0.38s var(--ease-structure), opacity 0.32s var(--ease-structure), background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure);
+      transition: transform 0.38s var(--toc-recede, var(--ease-structure)), opacity 0.32s var(--toc-recede, var(--ease-structure)), background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure);
       transform-origin: center bottom;
     }
     html.toc-sheet-dragging :is(.post-heading, .article-cover-figure, .article-card, .comments-card, .preview-tools, .site-footer, .site-nav, .toc-trigger) {
@@ -359,12 +367,10 @@
     }
     html.toc-sheet-open :is(.post-heading, .article-cover-figure, .article-card, .comments-card, .preview-tools, .site-footer) {
       transform: scale(0.935);
-      transition-duration: 0.48s, 0.32s, 0.32s;
     }
     html.toc-sheet-open :is(.site-nav, .toc-trigger) {
       transform: scale(0.92);
       opacity: 0.6;
-      transition-duration: 0.48s, 0.38s, 0.32s, 0.32s;
     }
   }
   @media (900px <= width < 1220px) {

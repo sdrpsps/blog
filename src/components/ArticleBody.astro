@@ -105,6 +105,7 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
   }
 
   function jumpToHeading(heading: HTMLElement) {
+    heading.focus({ preventScroll: true });
     const scroll = (behavior: ScrollBehavior) => {
       const top = Math.max(0, documentTop(heading) - navBottom() - 16);
       scrollTo({ top, behavior });
@@ -147,7 +148,7 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
     let closeTimer = 0;
     let settleTimer = 0;
     let closingReason: 'restore' | 'jump' | undefined;
-    let pendingFocusHeading: HTMLElement | undefined;
+    let pendingHeading: HTMLElement | undefined;
 
     function clearDragStyles(animate = false) {
       const wasDragging = root.classList.contains('toc-sheet-dragging');
@@ -190,6 +191,7 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
         delete panel.dataset.dragging;
         delete panel.dataset.settling;
         panel.style.transform = '';
+        panel.style.removeProperty('--sheet-height');
         panel.style.removeProperty('--sheet-exit-from');
         panel.style.removeProperty('--sheet-backdrop-from');
         panel.style.removeProperty('--sheet-backdrop-opacity');
@@ -212,14 +214,17 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
         return;
       }
       // Reverse from the current frame if dismissal interrupts the opening motion or follows a drag.
-      const exitFrom = getComputedStyle(panel).transform;
+      const transform = getComputedStyle(panel).transform;
+      const exitFrom = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+      const height = panel.offsetHeight;
       const backdropFrom = panel.style.getPropertyValue('--sheet-backdrop-opacity') || getComputedStyle(panel, '::backdrop').opacity;
       delete panel.dataset.opening;
       delete panel.dataset.dragging;
       delete panel.dataset.settling;
       panel.style.transform = '';
       panel.style.removeProperty('--sheet-backdrop-opacity');
-      panel.style.setProperty('--sheet-exit-from', exitFrom);
+      panel.style.setProperty('--sheet-height', `${height}px`);
+      panel.style.setProperty('--sheet-exit-from', `${exitFrom}px`);
       panel.style.setProperty('--sheet-backdrop-from', backdropFrom);
       closingReason = reason;
       panel.dataset.closing = '';
@@ -234,12 +239,15 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
       panel.returnValue = '';
       panel.appendChild(nav);
       nav.setAttribute('aria-labelledby', 'article-toc-title');
-      if (!reducedMotion.matches) panel.dataset.opening = '';
       panel.showModal();
       trigger.setAttribute('aria-expanded', 'true');
       const active = nav.querySelector('a[aria-current="location"]');
       nav.scrollTop = active ? nav.scrollTop + active.getBoundingClientRect().top - nav.getBoundingClientRect().top
         - (nav.clientHeight - active.getBoundingClientRect().height) / 2 : 0;
+      if (!reducedMotion.matches) {
+        panel.style.setProperty('--sheet-height', `${panel.offsetHeight}px`);
+        panel.dataset.opening = '';
+      }
     });
     panel.querySelector('[data-toc-close]')?.addEventListener('click', () => requestClose());
     panel.addEventListener('cancel', event => {
@@ -261,9 +269,9 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
       rail.appendChild(nav);
       nav.setAttribute('aria-labelledby', 'article-toc-rail-title');
       trigger.setAttribute('aria-expanded', 'false');
-      if (pendingFocusHeading) {
-        pendingFocusHeading.focus({ preventScroll: true });
-        pendingFocusHeading = undefined;
+      if (pendingHeading) {
+        jumpToHeading(pendingHeading);
+        pendingHeading = undefined;
       } else if (!wideToc.matches && panel.returnValue !== 'jump') {
         trigger.focus({ preventScroll: true });
       }
@@ -343,7 +351,7 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
         lastY = event.clientY;
         lastTime = event.timeStamp;
         currentDy = rawDy >= 0 ? rawDy : Math.max(-18, rawDy * 0.16);
-        panel.style.transform = `translateY(${currentDy}px)`;
+        panel.style.transform = `translate3d(0, ${currentDy}px, 0)`;
         const progress = Math.min(1, Math.max(0, currentDy / panelHeight));
         panel.style.setProperty('--sheet-backdrop-opacity', String(1 - progress));
         if (!reducedMotion.matches) {
@@ -386,12 +394,11 @@ const widgets = slugs.length ? await getWidgetsBySlugs(env.DB, slugs) : undefine
       if (location.hash !== link.hash) history.pushState(null, '', link.hash);
       heading.tabIndex = -1;
       if (panel.open) {
-        pendingFocusHeading = heading;
+        pendingHeading = heading;
         requestClose('jump');
       } else {
-        heading.focus({ preventScroll: true });
+        jumpToHeading(heading);
       }
-      jumpToHeading(heading);
     });
   }
   if (fallback) reducedMotion.addEventListener('change', queueUpdate);
