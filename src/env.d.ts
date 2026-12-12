@@ -1,8 +1,6 @@
 /// <reference path="../.astro/types.d.ts" />
 /// <reference types="astro/client" />
 
-declare const __LAN_DEV__: boolean | undefined;
-
 declare namespace Cloudflare {
   interface Env {
     DB: D1Database;

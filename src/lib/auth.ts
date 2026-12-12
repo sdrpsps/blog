@@ -58,10 +58,8 @@ function discover() {
   return provider;
 }
 
-export async function ownerFor({ url, cookies }: AuthContext) {
-  if (import.meta.env.DEV && typeof __LAN_DEV__ !== 'undefined' && !__LAN_DEV__ && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
-    return 'local-owner';
-  }
+export async function ownerFor({ cookies }: Pick<AuthContext, 'cookies'>) {
+  if (import.meta.env.DEV) return 'local-owner';
   const email = ownerEmail();
   const payload = await unseal(cookies.get(SESSION_COOKIE)?.value, 'admin-session');
   // Changing OIDC_OWNER_EMAIL invalidates existing sessions.

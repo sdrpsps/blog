@@ -9,10 +9,10 @@
 ```sh
 pnpm install
 pnpm db:local
-pnpm dev --host 127.0.0.1
+pnpm dev
 ```
 
-打开本地地址的 `/admin` 即可测试写作后台。开发模式的站主入口仅适用于回环地址。构建后的 Worker 通过 Pocket ID 的 OIDC 登录验证站主。新建本地数据库只包含表结构，内容可在后台新建。
+电脑可打开 `http://localhost:4321/admin`，手机或平板可打开开发服务在终端显示的局域网地址，再进入 `/admin`。能访问开发服务的设备都可以免登录使用后台，请在信任的网络上开启开发服务。构建后的 Worker 通过 Pocket ID 的 OIDC 登录验证站主。新建本地数据库只包含表结构，内容可在后台新建。
 
 ## 数据库迁移
 
