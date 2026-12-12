@@ -1,4 +1,5 @@
 ---
+import '../styles/prose.css';
 import '../styles/admin-editors.css';
 interface Props {
   values: { slug: string; title: string; summary: string; markdown: string; tags: string; cover: string };
@@ -56,12 +57,12 @@ const inserts = [
     </div>
   </header>
   <slot />
-  <div class="admin-card article-editor-card">
+  <div class="min-w-0 rounded-ui-lg border border-separator bg-cell motion-safe:transition-[background-color,color] motion-safe:duration-[0.32s] motion-safe:ease-[var(--ease-structure)]">
     <div class="article-editor-top">
       <input class="article-editor-title" name="title" value={values.title} required maxlength="200" aria-label="文章标题" placeholder="输入文章标题…" />
       <div class="article-meta-bar">
         <button type="button" class="btn-secondary btn-sm" aria-haspopup="dialog" data-meta-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons.meta} /></svg> 编辑文章信息</button>
-        <span class="admin-meta article-meta-summary" data-meta-summary>{[values.slug || '未设置文章路径', values.tags].filter(Boolean).join(' · ')}</span>
+        <span class="article-meta-summary text-[0.875rem] text-label-3" data-meta-summary>{[values.slug || '未设置文章路径', values.tags].filter(Boolean).join(' · ')}</span>
       </div>
     </div>
     <div class="article-edit-controls" data-visual-controls hidden>

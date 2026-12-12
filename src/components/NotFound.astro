@@ -3,9 +3,9 @@ import Layout from '../layouts/Layout.astro';
 ---
 <Layout title="找不到页面" privatePage>
   <main id="main" class="shell inner">
-    <div class="not-found page-heading">
+    <div class="page-heading mx-auto min-w-0 max-w-[38rem] rounded-ui-lg border border-separator bg-cell p-[clamp(1.25rem,5vw,3rem)] text-center">
       <h1>找不到页面</h1>
-      <p>链接可能有误，或文章已下架。</p>
+      <p class="my-[0.75rem_1.25rem] text-label-2">链接可能有误，或文章已下架。</p>
       <a href="/posts" class="btn-primary">浏览文章 <span aria-hidden="true">↗</span></a>
     </div>
   </main>

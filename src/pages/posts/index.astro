@@ -20,7 +20,7 @@ const breadcrumb = buildBreadcrumbJsonLd(site, [{ name: '首页', path: '/' }, {
       <h1>文章</h1>
       <p>共 {posts.length} 篇</p>
     </header>
-    {tags.length > 0 && <nav class="tag-filter" aria-label="筛选标签">
+    {tags.length > 0 && <nav class="mb-5 flex flex-wrap items-center gap-2" aria-label="筛选标签">
       <a class="tag-pill" href="/posts" aria-current={!tag ? 'page' : undefined}>全部</a>
       {tags.map(value => <a class="tag-pill" href={`/posts?tag=${encodeURIComponent(value)}`} aria-current={tag === value ? 'page' : undefined}>{value}</a>)}
     </nav>}

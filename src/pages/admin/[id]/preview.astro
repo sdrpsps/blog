@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import Layout from '../../../layouts/Layout.astro';
 import ArticleBody from '../../../components/ArticleBody.astro';
+import '../../../styles/admin.css';
 import { changePublication, decodeRouteParam, getDraft, getPublishedRevision, postPath } from '../../../lib/blog';
 import { adminProblem, assertFormOrigin } from '../../../lib/admin';
 const id = decodeRouteParam(Astro.params.id);
@@ -37,13 +38,13 @@ if (Astro.request.method === 'POST') {
 ---
 <Layout title={'预览 · ' + version.title} privatePage>
   <main id="main" class="reading-page inner">
-    <section class="preview-tools admin-card" aria-label="发布操作">
-      {errorMessage && <p class="form-error" role="alert">{errorMessage}</p>}
-      <div class="preview-cluster">
+    <section class="preview-tools flex flex-wrap items-center gap-x-[0.8rem] gap-y-2 bg-cell" aria-label="发布操作">
+      {errorMessage && <p class="form-error m-0 basis-full" role="alert">{errorMessage}</p>}
+      <div class="flex flex-wrap items-center gap-x-[0.8rem] gap-y-2">
         <a href={draftPath} class="text-link"><span aria-hidden="true">←</span> 返回编辑</a>
         <span class:list={["status-badge", oldVersion ? "status-pending" : "status-draft"]}>{oldVersion ? '历史版本预览' : '草稿预览'}</span>
       </div>
-      <div class="preview-cluster preview-actions">
+      <div class="ms-auto flex flex-wrap items-center gap-x-[0.8rem] gap-y-2">
         {draft.publicVersion && <form method="post">
           <input type="hidden" name="version" value={draft.publicVersion} />
           <input type="hidden" name="current" value={draft.publicVersion} />

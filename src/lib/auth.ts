@@ -59,7 +59,7 @@ function discover() {
 }
 
 export async function ownerFor({ url, cookies }: AuthContext) {
-  if (import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+  if (import.meta.env.DEV && typeof __LAN_DEV__ !== 'undefined' && !__LAN_DEV__ && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
     return 'local-owner';
   }
   const email = ownerEmail();

@@ -41,26 +41,26 @@ if (Astro.request.method === 'POST') {
 const tokens = await listAgentTokens(env.DB);
 ---
 <Layout title="Agent 令牌" privatePage>
-  <main id="main" class="shell inner admin-shell">
-    <a href="/admin" class="text-link"><span aria-hidden="true">←</span> 返回写作后台</a>
+  <main id="main" class="shell inner max-w-[48rem]">
+    <a href="/admin" class="text-link -ms-[0.55rem]"><span aria-hidden="true">←</span> 返回写作后台</a>
     <header class="page-heading"><h1>Agent 令牌</h1></header>
 
-    {created && <section class="admin-card draft-form token-reveal" aria-labelledby="token-reveal-title">
-      <div class="token-reveal-head">
-        <h2 id="token-reveal-title">已生成令牌</h2>
-        <p>「{created.agentId}」的令牌原文仅显示这一次，请立即保存。</p>
+    {created && <section class="draft-form mb-4 min-w-0 rounded-ui-lg border border-separator bg-cell motion-safe:transition-[background-color,color] motion-safe:duration-[0.32s] motion-safe:ease-[var(--ease-structure)]" aria-labelledby="token-reveal-title">
+      <div>
+        <h2 id="token-reveal-title" class="font-serif text-[1.375rem]/[1.35] font-[650]">已生成令牌</h2>
+        <p class="m-0 mt-[0.35rem] wrap-anywhere text-label-2">「{created.agentId}」的令牌原文仅显示这一次，请立即保存。</p>
       </div>
-      <div class="token-reveal-row">
+      <div class="grid items-end gap-3 desktop:grid-cols-[minmax(0,1fr)_auto]">
         <label>令牌原文
-          <input type="text" value={created.token} class="token-reveal-input" readonly spellcheck="false" autocomplete="off" data-new-token />
+          <input type="text" value={created.token} class="font-mono" readonly spellcheck="false" autocomplete="off" data-new-token />
         </label>
         <button class="btn-secondary" type="button" data-copy-token>复制令牌</button>
       </div>
     </section>}
 
-    <form method="post" class="admin-card draft-form token-create-card">
+    <form method="post" class="draft-form mb-4 min-w-0 rounded-ui-lg border border-separator bg-cell motion-safe:transition-[background-color,color] motion-safe:duration-[0.32s] motion-safe:ease-[var(--ease-structure)]">
       {errorMessage && <p class="form-error" role="alert">{errorMessage}</p>}
-      <div class="token-form-row">
+      <div class="grid items-end gap-3 desktop:grid-cols-[minmax(0,1fr)_auto]">
         <label>Agent 标识
           <input name="agentId" value={agentId} placeholder="writing-agent" pattern="[a-z0-9][a-z0-9\-]{0,49}" maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" required />
         </label>
@@ -69,10 +69,10 @@ const tokens = await listAgentTokens(env.DB);
     </form>
 
     {tokens.length ? <div class="grouped-list" aria-label="有效令牌">
-      {tokens.map(item => <div class="admin-row token-row">
-        <div>
-          <h2>{item.agentId}</h2>
-          <div class="admin-meta"><code>{item.tokenPrefix}…</code> · 创建于 <time datetime={item.createdAt}>{formatDay(item.createdAt)}</time> · {item.lastUsedAt ? <>最近使用 <time datetime={item.lastUsedAt}>{formatDay(item.lastUsedAt)}</time></> : '尚未使用'}</div>
+      {tokens.map(item => <div class="flex flex-wrap items-center justify-between gap-[0.65rem] px-[clamp(0.9rem,2.4vw,1.5rem)] py-3.5">
+        <div class="min-w-0 wrap-anywhere">
+          <h2 class="font-serif text-[1.1875rem]/[1.4] font-[650]">{item.agentId}</h2>
+          <div class="text-[0.875rem] text-label-3"><code class="font-mono">{item.tokenPrefix}…</code> · 创建于 <time datetime={item.createdAt}>{formatDay(item.createdAt)}</time> · {item.lastUsedAt ? <>最近使用 <time datetime={item.lastUsedAt}>{formatDay(item.lastUsedAt)}</time></> : '尚未使用'}</div>
         </div>
         <button type="button" class="btn-danger btn-sm" aria-haspopup="dialog" aria-label={`吊销 ${item.agentId}（${item.tokenPrefix}…）`} data-revoke-open data-revoke-id={item.id} data-revoke-label={`${item.agentId}（${item.tokenPrefix}…）`}>吊销令牌</button>
       </div>)}
@@ -82,7 +82,7 @@ const tokens = await listAgentTokens(env.DB);
       <form method="post" class="draft-form editor-dialog-box">
         <header class="editor-dialog-head"><h2 id="revoke-title">吊销令牌</h2></header>
         <div class="editor-dialog-body">
-          <p class="editor-dialog-copy" id="revoke-copy">吊销「<span data-revoke-target></span>」后，该令牌将立即失效，已有稿件不会删除。</p>
+          <p class="editor-dialog-copy wrap-anywhere" id="revoke-copy">吊销「<span data-revoke-target></span>」后，该令牌将立即失效，已有稿件不会删除。</p>
           <input type="hidden" name="id" data-revoke-value />
         </div>
         <footer class="editor-dialog-actions">

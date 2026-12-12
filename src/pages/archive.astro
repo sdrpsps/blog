@@ -18,13 +18,13 @@ for (const post of posts) {
   <main id="main" class="shell inner">
     <header class="page-heading"><h1>归档</h1></header>
     {posts.length === 0 && <p class="empty">还没有公开文章。</p>}
-    {[...years].map(([year, items]) => <section class="archive-group">
-      <h2>{year}</h2>
+    {[...years].map(([year, items]) => <section class="mb-6 grid items-start gap-x-6 gap-y-[0.65rem] desktop:grid-cols-[7.5rem_minmax(0,1fr)]">
+      <h2 class="m-0 font-mono text-[1.375rem]/[1.35] font-[650] text-label-2 desktop:sticky desktop:top-[var(--sticky-offset)] desktop:py-3.5">{year}</h2>
       <div class="grouped-list">
-        {items.map(post => <a class="archive-row" href={postPath(post.slug)}>
-          <time datetime={post.publishedAt}>{formatDay(post.publishedAt).slice(5)}</time>
+        {items.map(post => <a class="group grid min-h-12 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-2 px-[clamp(0.9rem,2.4vw,1.5rem)] py-3.5 hover:bg-fill-hover motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)]" href={postPath(post.slug)}>
+          <time class="font-mono text-[0.8125rem]/[1.4] whitespace-nowrap text-label-3" datetime={post.publishedAt}>{formatDay(post.publishedAt).slice(5)}</time>
           <span>{post.title}</span>
-          <span class="row-arrow" aria-hidden="true">↗</span>
+          <span class="row-arrow motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)] motion-safe:group-hover:translate-x-[3px] motion-safe:group-hover:-translate-y-[3px] motion-safe:group-focus-visible:translate-x-[3px] motion-safe:group-focus-visible:-translate-y-[3px]" aria-hidden="true">↗</span>
         </a>)}
       </div>
     </section>)}

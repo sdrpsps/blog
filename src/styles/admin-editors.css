@@ -1,5 +1,6 @@
 /* Admin-only. Document and preview surfaces are opaque in both appearances. */
 @layer properties, theme, base, components, admin-editors, utilities;
+@import "./admin.css";
 @layer admin-editors {
 :is(.workbench-form, .article-editor-form, .editor-dialog) [hidden] { display: none !important; }
 .shell.workbench-shell, .shell.article-editor-shell {
@@ -8,6 +9,7 @@
 }
 :is(.workbench-form, .article-editor-form) { padding: 0; }
 .workbench-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0.75rem; }
+.workbench-heading > div > .text-link:first-child { margin-inline-start: -0.55rem; }
 .workbench-heading h1 { margin: 0; font: 650 clamp(2.125rem, 1.7rem + 1.4vw, 3rem)/1.18 var(--serif); }
 .editor-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; min-width: 0; }
 .ui-select { display: inline-flex; min-width: 0; max-width: 100%; }

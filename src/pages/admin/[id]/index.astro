@@ -44,9 +44,9 @@ const actionLabels = { publish: '已发布', restore: '已恢复', unpublish: '�
     <ArticleEditor {values} {widgets} {draftPath} publicPath={draft.publicVersion ? postPath(draft.slug) : undefined} version={expected}>
       {errorMessage && <p class="form-error" role="alert">{errorMessage}</p>}
     </ArticleEditor>
-    {events.length > 0 && <section class="history">
-      <h2>发布记录</h2>
-      <ul class="grouped-list">{events.map(event => <li>
+    {events.length > 0 && <section class="mt-8">
+      <h2 class="mb-[0.65rem] font-serif text-[1.375rem]/[1.35] font-[650]">发布记录</h2>
+      <ul class="grouped-list m-0 list-none p-0">{events.map(event => <li class="flex flex-wrap items-center justify-between gap-x-[0.8rem] gap-y-2 px-4 py-3">
         <span><time datetime={event.createdAt}>{formatDay(event.createdAt)}</time> · {actionLabels[event.action]}{event.title && ` · ${event.title}`}</span>
         {event.version && <a class="text-link" href={`${draftPath}/preview?version=${encodeURIComponent(event.version)}`}>预览此版本 <span aria-hidden="true">↗</span></a>}
       </li>)}</ul>

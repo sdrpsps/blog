@@ -4,17 +4,29 @@ interface Props { post: PublicPost; heading?: 'h2' | 'h3'; }
 const { post, heading: Heading = 'h3' } = Astro.props;
 const tags = post.tags;
 ---
-<a class="post-row" href={postPath(post.slug)}>
-  <time class="post-row-date" datetime={post.publishedAt}>{formatDay(post.publishedAt)}</time>
-  <div class="post-row-content">
-    <Heading>{post.title}</Heading>
-    {post.summary && <p>{post.summary}</p>}
+<a class="post-row group grid min-h-[96px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-[0.35rem] px-[clamp(0.9rem,2.4vw,1.5rem)] py-3.5 hover:bg-fill-hover motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)] desktop:grid-cols-[7.5rem_minmax(0,1fr)_auto_auto] desktop:gap-[clamp(0.75rem,2.3vw,1.5rem)]" href={postPath(post.slug)}>
+  <time class="font-mono text-[0.8125rem]/[1.4] whitespace-nowrap text-label-3" datetime={post.publishedAt}>{formatDay(post.publishedAt)}</time>
+  <div class="col-start-1 min-w-0 desktop:col-auto">
+    <Heading class="font-serif text-[1.1875rem]/[1.4] font-[650]">{post.title}</Heading>
+    {post.summary && <p class="m-0 mt-[0.3rem] line-clamp-2 text-[0.9375rem] text-label-2">{post.summary}</p>}
   </div>
-  {tags.length > 0 && <div class="post-tags">
+  {tags.length > 0 && <div class="col-span-full mt-[0.15rem] flex flex-wrap gap-[0.4rem] desktop:col-start-3 desktop:col-end-auto desktop:mt-0 desktop:max-w-[14rem] desktop:justify-end">
     {tags.map(tag => <span class="tag-badge">{tag}</span>)}
   </div>}
-  <div class="post-row-end">
-    {post.cover && <img class="post-thumb" src={post.cover} alt="" width="72" height="54" loading="lazy" decoding="async" />}
-    <span class="row-arrow" aria-hidden="true">↗</span>
+  <div class="col-start-2 row-span-2 row-start-1 grid max-w-24 justify-items-end justify-self-end gap-[0.45rem] desktop:col-start-4 desktop:row-span-1 desktop:flex desktop:max-w-none desktop:items-center desktop:gap-3.5">
+    {post.cover && <img class="h-[54px] w-[72px] rounded-ui-sm border border-separator object-cover desktop:flex-none" src={post.cover} alt="" width="72" height="54" loading="lazy" decoding="async" />}
+    <span class="row-arrow motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)] motion-safe:group-hover:translate-x-[3px] motion-safe:group-hover:-translate-y-[3px] motion-safe:group-focus-visible:translate-x-[3px] motion-safe:group-focus-visible:-translate-y-[3px]" aria-hidden="true">↗</span>
   </div>
 </a>
+
+<style>
+@layer properties, theme, base, components, admin-editors, utilities;
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .post-row { animation: enter linear both; animation-timeline: view(); animation-range: entry 0% entry 65%; }
+      .post-row:focus-visible { animation: none; }
+    }
+  }
+}
+</style>

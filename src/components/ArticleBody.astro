@@ -3,6 +3,8 @@ import { env } from 'cloudflare:workers';
 import { getWidgetsBySlugs } from '../lib/widgets';
 import { renderMarkdown } from '../lib/markdown.mjs';
 import WidgetBlock from './widgets/WidgetBlock.astro';
+import '../styles/article.css';
+import '../styles/prose.css';
 import 'katex/dist/katex.min.css';
 interface Props { markdown: string; cover?: string | null; }
 const { markdown, cover } = Astro.props;

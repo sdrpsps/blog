@@ -18,40 +18,40 @@ const recentPosts = rest.slice(0, 6);
 ---
 <Layout canonical="/" jsonLd={buildWebsiteJsonLd(site)}>
   <main id="main" class="shell">
-    <section class="masthead" aria-labelledby="home-title">
-      <div class="masthead-intro">
-        <h1 id="home-title">你好，我是 Sunny。</h1>
-        <p class="masthead-lead">{config.metadata.description}</p>
-        <div class="masthead-actions">
+    <section class="grid items-center gap-[clamp(1.5rem,4vw,3.5rem)] pt-[clamp(1.5rem,4vw,2.5rem)] motion-safe:animate-[enter_0.32s_var(--ease-structure)_both] desktop:pt-[clamp(2rem,4.5vw,3.25rem)] desktop:has-[.featured-note]:grid-cols-[minmax(0,1.05fr)_minmax(0,1.15fr)]" aria-labelledby="home-title">
+      <div class="min-w-0">
+        <h1 id="home-title" class="mb-[0.6rem] font-serif text-[clamp(2rem,1.55rem_+_2.2vw,3rem)]/[1.2] font-[650]">你好，我是 Sunny。</h1>
+        <p class="mb-2 max-w-[34ch] text-label-2">{config.metadata.description}</p>
+        <div class="mt-[1.15rem] flex flex-wrap items-center gap-x-[0.85rem] gap-y-2">
           <a href="/posts" class="btn-primary">阅读文章 <span aria-hidden="true">↗</span></a>
           <a href="/about" class="text-link">关于我 <span aria-hidden="true">↗</span></a>
         </div>
       </div>
-      {latest && <a class="featured-note" href={postPath(latest.slug)}>
-        <div class="featured-meta">
-          <span class="featured-label">最新一篇</span>
-          <time datetime={latest.publishedAt}>{formatDay(latest.publishedAt)}</time>
-          {latestTags.length > 0 && <div class="featured-tags">
+      {latest && <a class="featured-note group grid min-w-0 gap-[0.7rem] rounded-ui-lg border border-separator bg-cell p-[clamp(1rem,2.6vw,1.5rem)] hover:border-separator-strong motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)]" href={postPath(latest.slug)}>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-[0.35rem] text-[0.875rem]">
+          <span class="inline-flex items-center gap-[0.4rem] font-semibold text-accent-text"><span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>最新一篇</span>
+          <time class="font-mono text-[0.8125rem]/[1.4] whitespace-nowrap text-label-3" datetime={latest.publishedAt}>{formatDay(latest.publishedAt)}</time>
+          {latestTags.length > 0 && <div class="ms-auto flex min-w-0 flex-wrap gap-[0.35rem]">
             {latestTags.map(tag => <span class="tag-badge">{tag}</span>)}
           </div>}
         </div>
-        {latest.cover && <img class="featured-cover" src={latest.cover} alt="" decoding="async" />}
-        <h2>{latest.title}</h2>
-        {latestExcerpt && <p class="featured-excerpt">{latestExcerpt}</p>}
-        <span class="featured-foot">继续阅读 <span class="row-arrow" aria-hidden="true">↗</span></span>
+        {latest.cover && <img class="aspect-video w-full rounded-ui-md object-cover" src={latest.cover} alt="" decoding="async" />}
+        <h2 class="font-serif text-[clamp(1.375rem,1rem_+_1vw,1.75rem)]/[1.4] font-[650]">{latest.title}</h2>
+        {latestExcerpt && <p class="m-0 rounded-ui-md border-s-[3px] border-accent bg-elevated px-4 py-3.5 text-label-2">{latestExcerpt}</p>}
+        <span class="flex w-fit items-center gap-[0.45rem] text-[0.9375rem] font-semibold text-accent-text">继续阅读 <span class="row-arrow motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)] motion-safe:group-hover:translate-x-[3px] motion-safe:group-hover:-translate-y-[3px] motion-safe:group-focus-visible:translate-x-[3px] motion-safe:group-focus-visible:-translate-y-[3px]" aria-hidden="true">↗</span></span>
       </a>}
     </section>
-    {photoPosts.length > 0 && <section class="photo-section" aria-labelledby="moments-title">
-      <div class="section-head"><h2 id="moments-title">拍过的瞬间</h2></div>
-      <div class="photo-grid">
-        {photoPosts.map(post => <a class="photo-card" href={postPath(post.slug)}>
-          <div class="photo-frame"><img src={post.cover!} alt="" loading="lazy" decoding="async" /></div>
-          <time datetime={post.publishedAt}>{formatDay(post.publishedAt)}</time>
-          <h3>{post.title}</h3>
+    {photoPosts.length > 0 && <section class="mt-[clamp(2.25rem,5vw,3.75rem)]" aria-labelledby="moments-title">
+      <div class="section-head mb-3.5"><h2 id="moments-title">拍过的瞬间</h2></div>
+      <div class="grid grid-cols-2 gap-[clamp(0.75rem,1.8vw,1rem)] desktop:grid-cols-4">
+        {photoPosts.map(post => <a class="group min-w-0 rounded-ui-md border border-separator bg-cell px-2 pt-2 pb-3 hover:border-separator-strong motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)]" href={postPath(post.slug)}>
+          <div class="mb-[0.45rem] aspect-[4/3] overflow-hidden rounded-ui-sm bg-elevated"><img class="size-full object-cover motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)] motion-safe:group-hover:scale-[1.03]" src={post.cover!} alt="" loading="lazy" decoding="async" /></div>
+          <time class="font-mono text-[0.75rem]/[1.4] whitespace-nowrap text-label-3" datetime={post.publishedAt}>{formatDay(post.publishedAt)}</time>
+          <h3 class="line-clamp-1 font-serif text-[0.9375rem]/[1.45] font-[650]">{post.title}</h3>
         </a>)}
       </div>
     </section>}
-    {(recentPosts.length > 0 || !latest) && <section class="recent-section" id="latest" aria-labelledby="latest-title">
+    {(recentPosts.length > 0 || !latest) && <section class="mt-[clamp(2.25rem,5vw,3.75rem)]" id="latest" aria-labelledby="latest-title">
       <div class="section-head">
         <h2 id="latest-title">最近记事</h2>
         <a class="text-link" href="/posts">查看全部 <span aria-hidden="true">↗</span></a>

@@ -27,12 +27,16 @@ const { name, caption, props = {}, widget } = Astro.props;
     :root { color-scheme: light dark; --bg-grouped: #FAF6F0; --bg-cell: #FFFFFF; --bg-elevated: #FFFDF9;
       --label: #1F1A17; --label-2: #5C4D44; --label-3: #6B5B51; --accent: #C85A32; --accent-fill: #B84B24;
       --accent-on-fill: #FFFFFF; --accent-text: #A9411D; --separator: rgba(56,44,37,.08); --separator-strong: rgba(56,44,37,.16);
-      --scrollbar-thumb: rgba(56,44,37,.16); --scrollbar-thumb-hover: rgba(56,44,37,.30); --scrollbar-thumb-active: rgba(56,44,37,.44); }
+      --scrollbar-thumb: rgba(56, 44, 37, 0.16);
+      --scrollbar-thumb-hover: rgba(56, 44, 37, 0.30);
+      --scrollbar-thumb-active: rgba(56, 44, 37, 0.44); }
     @media (prefers-color-scheme: dark) {
       :root { --bg-grouped: #141210; --bg-cell: #1E1B18; --bg-elevated: #26221E;
         --label: #F5EFE8; --label-2: #C2B5AA; --label-3: #A39589; --accent: #F08A5D; --accent-fill: #F08A5D;
         --accent-on-fill: #141210; --accent-text: #F49B74; --separator: rgba(245,239,232,.09); --separator-strong: rgba(245,239,232,.18);
-        --scrollbar-thumb: rgba(245,239,232,.16); --scrollbar-thumb-hover: rgba(245,239,232,.30); --scrollbar-thumb-active: rgba(245,239,232,.44); }
+        --scrollbar-thumb: rgba(245, 239, 232, 0.16);
+        --scrollbar-thumb-hover: rgba(245, 239, 232, 0.30);
+        --scrollbar-thumb-active: rgba(245, 239, 232, 0.44); }
     }
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; color: var(--label); background: var(--bg-elevated); overflow-wrap: anywhere;
@@ -41,25 +45,27 @@ const { name, caption, props = {}, widget } = Astro.props;
     #root > p { padding-inline: 1rem; color: var(--label-2); }
     button, input, select, textarea, summary { font: inherit; color: inherit; min-width: 44px; min-height: 44px; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    @media (prefers-contrast: more) {
-      :root {
-        --scrollbar-thumb: color-mix(in srgb, var(--label) 55%, transparent);
-        --scrollbar-thumb-hover: color-mix(in srgb, var(--label) 68%, transparent);
-        --scrollbar-thumb-active: var(--label);
+    @media (hover: hover) and (pointer: fine) {
+      @media (prefers-contrast: more) {
+        :root {
+          --scrollbar-thumb: color-mix(in srgb, var(--label) 55%, transparent);
+          --scrollbar-thumb-hover: color-mix(in srgb, var(--label) 68%, transparent);
+          --scrollbar-thumb-active: var(--label);
+        }
       }
-    }
-    @media not (forced-colors: active) {
-      ::-webkit-scrollbar { width: 10px; height: 10px; }
-      ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-      ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-      ::-webkit-scrollbar-thumb {
-        background-color: var(--scrollbar-thumb); border-radius: 999px; border: 3px solid transparent;
-        background-clip: content-box; min-height: 28px; min-width: 28px;
-      }
-      ::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); border-width: 2px; }
-      ::-webkit-scrollbar-thumb:active { background-color: var(--scrollbar-thumb-active); border-width: 2px; }
-      @supports not selector(::-webkit-scrollbar) {
-        * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+      @media not (forced-colors: active) {
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+        ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+        ::-webkit-scrollbar-thumb {
+          background-color: var(--scrollbar-thumb); border-radius: 999px; border: 3px solid transparent;
+          background-clip: content-box; min-height: 28px; min-width: 28px;
+        }
+        ::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); border-width: 2px; }
+        ::-webkit-scrollbar-thumb:active { background-color: var(--scrollbar-thumb-active); border-width: 2px; }
+        @supports not selector(::-webkit-scrollbar) {
+          * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+        }
       }
     }
   `;

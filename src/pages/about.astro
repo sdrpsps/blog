@@ -16,16 +16,16 @@ const links = [
 ];
 ---
 <Layout title="关于" description={author.about} canonical="/about" jsonLd={jsonLd}>
-  <main id="main" class="shell inner about-page">
+  <main id="main" class="shell inner max-w-[48rem]">
     <header class="page-heading"><h1>关于</h1></header>
-    <section class="profile-card" aria-labelledby="author-name">
-      <img src="/avatar.jpg" alt="" width="80" height="80" />
-      <div><h2 id="author-name">{author.name}</h2><p>{author.bio}</p></div>
-      <p>{author.about}</p>
+    <section class="mb-5 flex min-w-0 flex-wrap items-center gap-4 rounded-ui-lg border border-separator bg-cell p-[clamp(1rem,3vw,1.75rem)] motion-safe:transition-[background-color,color] motion-safe:duration-[0.32s] motion-safe:ease-[var(--ease-structure)]" aria-labelledby="author-name">
+      <img class="size-20 rounded-full border border-separator" src="/avatar.jpg" alt="" width="80" height="80" />
+      <div><h2 id="author-name" class="font-serif text-[1.375rem]/[1.35] font-[650]">{author.name}</h2><p class="m-0 text-label-2">{author.bio}</p></div>
+      <p class="m-0 basis-full text-label-2">{author.about}</p>
     </section>
     <nav class="grouped-list" aria-label="联系方式与订阅">
-      {links.map(({ href, label }) => <a class="contact-row" href={href}>
-        <span>{label}</span><span class="row-arrow" aria-hidden="true">↗</span>
+      {links.map(({ href, label }) => <a class="group grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-[0.65rem] px-[clamp(0.9rem,2.4vw,1.5rem)] py-3.5 hover:bg-fill-hover motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)]" href={href}>
+        <span>{label}</span><span class="row-arrow motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)] motion-safe:group-hover:translate-x-[3px] motion-safe:group-hover:-translate-y-[3px] motion-safe:group-focus-visible:translate-x-[3px] motion-safe:group-focus-visible:-translate-y-[3px]" aria-hidden="true">↗</span>
       </a>)}
     </nav>
   </main>

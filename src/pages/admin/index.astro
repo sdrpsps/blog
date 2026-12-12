@@ -1,14 +1,15 @@
 ---
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
+import '../../styles/admin.css';
 import { formatDay, listDrafts } from '../../lib/blog';
 const drafts = await listDrafts(env.DB);
 ---
 <Layout title="写作后台" privatePage>
-  <main id="main" class="shell inner admin-shell">
-    <header class="page-heading admin-heading">
+  <main id="main" class="shell inner max-w-[48rem]">
+    <header class="page-heading flex flex-wrap items-center justify-between gap-3">
       <h1>写作后台</h1>
-      <div class="admin-heading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <a class="btn-secondary" href="/admin/widgets">管理交互组件</a>
         <a class="btn-secondary" href="/admin/tokens">管理令牌</a>
         <a class="btn-primary" href="/admin/new">新建文章 <span aria-hidden="true">＋</span></a>
@@ -16,10 +17,10 @@ const drafts = await listDrafts(env.DB);
       </div>
     </header>
     {drafts.length > 0 ? <div class="grouped-list">
-      {drafts.map(draft => <a class="admin-row contact-row" href={`/admin/${encodeURIComponent(draft.id)}`}>
+      {drafts.map(draft => <a class="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-[0.65rem] px-[clamp(0.9rem,2.4vw,1.5rem)] py-3.5 hover:bg-fill-hover motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)]" href={`/admin/${encodeURIComponent(draft.id)}`}>
         <div>
-          <h2>{draft.title}</h2>
-          <div class="admin-meta"><time datetime={draft.createdAt}>{formatDay(draft.createdAt)}</time>{draft.owner.startsWith('agent:') && ` · ${draft.owner}`}</div>
+          <h2 class="font-serif text-[1.1875rem]/[1.4] font-[650]">{draft.title}</h2>
+          <div class="text-[0.875rem] text-label-3"><time datetime={draft.createdAt}>{formatDay(draft.createdAt)}</time>{draft.owner.startsWith('agent:') && ` · ${draft.owner}`}</div>
         </div>
         <span class:list={["status-badge", draft.publicVersion === draft.version ? "status-published" : draft.publicVersion ? "status-pending" : "status-draft"]}>{draft.publicVersion === draft.version ? '已发布' : draft.publicVersion ? '有未发布更新' : '未发布'}</span>
       </a>)}

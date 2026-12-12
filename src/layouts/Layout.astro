@@ -83,9 +83,138 @@ const current = (href: string) => path === href ? 'page' : href !== '/' && path.
       })}
     </nav>
     <slot />
-    <footer class="shell site-footer">
+    <footer class="shell site-footer mt-[clamp(2.5rem,7vw,5rem)] flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-separator pt-3 pb-6 text-[0.875rem] text-label-3">
       <span>© {new Date().getUTCFullYear()} {config.author.name}</span>
-      <div class="footer-links"><a href="/rss.xml">RSS</a><a href={config.author.github}>GitHub</a><a href="/admin" rel="nofollow">后台</a></div>
+      <div class="flex flex-wrap gap-3 [&>a]:inline-flex [&>a]:min-h-11 [&>a]:min-w-11 [&>a]:items-center [&>a:hover]:underline [&>a:hover]:underline-offset-[0.23em]">
+        <a href="/rss.xml">RSS</a><a href={config.author.github}>GitHub</a><a href="/admin" rel="nofollow">后台</a>
+      </div>
     </footer>
   </body>
 </html>
+
+<style is:global>
+@layer properties, theme, base, components, admin-editors, utilities;
+
+@layer components {
+.skip-link {
+  position: fixed;
+  inset: calc(env(safe-area-inset-top) + 0.75rem) auto auto max(var(--gutter), env(safe-area-inset-left));
+  z-index: 5;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-cell);
+  transform: translateY(-200vh);
+}
+.skip-link:focus { transform: none; }
+
+.site-nav {
+  background: var(--bg-elevated);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-border);
+}
+@supports ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
+  .site-nav {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+}
+.site-nav {
+  position: fixed;
+  z-index: 4;
+  inset: auto max(0.75rem, env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  max-width: 24rem;
+  margin-inline: auto;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-lg);
+}
+.site-nav a {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.2rem;
+  min-height: 48px;
+  border-radius: var(--radius-md);
+  padding: 0.25rem;
+  color: var(--label);
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+.site-nav svg { width: 1.25rem; height: 1.25rem; }
+.site-nav a[aria-current] { font-weight: 650; }
+.site-nav-selection {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(155deg, var(--nav-selection-top), var(--nav-selection-bottom));
+  box-shadow: inset 0 0 0 1px var(--separator-strong), inset 0 1px 0 var(--glass-border), var(--ui-shadow-sm);
+}
+@media (hover: hover) {
+  .site-nav a:hover:not([aria-current]) { background-color: var(--fill-hover); }
+}
+
+.reading-progress { position: fixed; z-index: 5; inset: 0 0 auto; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+@keyframes read { to { transform: scaleX(1); } }
+
+@media (min-width: 900px) {
+  :root { --sticky-offset: calc(env(safe-area-inset-top) + 4.75rem); }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  .site-nav {
+    position: sticky;
+    inset: calc(env(safe-area-inset-top) + 0.875rem) auto auto;
+    width: fit-content;
+    max-width: calc(100% - 2 * var(--gutter));
+    margin: 0.875rem auto 0;
+    display: flex;
+    align-items: center;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius-pill);
+  }
+  .site-nav { box-shadow: inset 0 1px 0 var(--glass-border), var(--ui-shadow-float); }
+  .site-nav svg { display: none; }
+  .site-nav a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; padding: 0 0.7rem; border-radius: var(--radius-pill); font-size: 0.9375rem; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .site-nav { background: var(--bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .site-nav-selection {
+    background: color-mix(in srgb, var(--label) 12%, var(--bg-elevated));
+    box-shadow: inset 0 0 0 1px var(--separator-strong);
+  }
+}
+@media (forced-colors: active) {
+  .site-nav a[aria-current] { text-decoration: underline; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-nav-selection { view-transition-name: site-nav-selection; }
+  .site-nav a { view-transition-class: site-nav-link; }
+  .site-nav a[href='/'] { view-transition-name: site-nav-home; }
+  .site-nav a[href='/posts'] { view-transition-name: site-nav-posts; }
+  .site-nav a[href='/archive'] { view-transition-name: site-nav-archive; }
+  .site-nav a[href='/about'] { view-transition-name: site-nav-about; }
+  .site-nav a[href='/admin'] { view-transition-name: site-nav-admin; }
+  /* Keep text and icons above the moving selection snapshot. */
+  ::view-transition-group(.site-nav-link) { z-index: 1; }
+  ::view-transition-group(site-nav-selection) {
+    animation-duration: 0.32s;
+    animation-timing-function: var(--ease-structure);
+  }
+  ::view-transition-old(site-nav-selection) { display: none; }
+  ::view-transition-new(site-nav-selection) { animation: none; mix-blend-mode: normal; }
+  .site-nav { transition: background-color 0.32s var(--ease-structure), color 0.32s var(--ease-structure); }
+  .site-nav a { transition: background-color 150ms var(--ease-feedback), transform 120ms var(--ease-feedback); }
+  .site-nav a:active { transform: scale(0.975); }
+  @supports (animation-timeline: scroll()) {
+    .reading-progress { animation: read linear both; animation-timeline: scroll(root block); }
+  }
+}
+}
+</style>
