@@ -18,6 +18,7 @@
 	},
 	"dependencies": {
 		"@astrojs/cloudflare": "^14.4.11",
+		"@astrojs/react": "7.1.10",
 		"@astrojs/rss": "^4.0.20",
 		"@tiptap/core": "^3.35.2",
 		"@tiptap/extension-image": "^3.35.2",

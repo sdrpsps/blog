@@ -57,7 +57,6 @@
 .workbench-monaco { height: clamp(21rem, 59dvh, 49rem); min-width: 0; }
 .workbench-position { margin: 0; border: 0; border-top: 1px solid var(--separator); font: 400 0.8125rem/1.4 var(--mono); color: var(--label-3); }
 .workbench-divider { display: none; }
-[data-code-fallback] { display: grid; gap: 1rem; padding: 0.85rem; }
 .workbench-preview-pane iframe { display: block; width: 100%; min-height: 15rem; border: 0; background: var(--bg-grouped); }
 .preview-toolbar h2 { margin: 0 auto 0 0; font-size: 1rem; }
 .workbench-error { margin: 0.65rem; font: 400 0.875rem/1.5 var(--mono); white-space: pre-wrap; }
@@ -72,7 +71,7 @@
   body[data-editor-page] .site-nav { position: static; }
   body[data-editor-page] .inner { padding-top: 1rem; }
   .workbench-mobile { display: none; }
-  .workbench-form:has([data-preview]:not([hidden])) .workbench-split {
+  .workbench-split {
     grid-template-columns: minmax(0, var(--code-width, 52%)) 0.9rem minmax(0, 1fr);
     align-items: stretch;
   }

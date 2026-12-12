@@ -7,17 +7,16 @@ import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { markdownToTiptap, tiptapToMarkdown, widgetReference } from '../editor-markdown';
-import { enhanceSelect, type PopupSelectController } from './popup-select';
+import { markdownToTiptap, widgetReference } from '../editor-markdown';
 import { createWidgetPreviewHost } from './widget-preview';
 
 type Attrs = Record<string, string>;
 type Field = { key: string; label: string; placeholder?: string; max?: number };
-type Insert = 'link' | 'image' | 'video' | 'widget' | 'formula' | 'equation' | 'codeBlock';
+export type Insert = 'link' | 'image' | 'video' | 'widget' | 'formula' | 'equation' | 'codeBlock';
 type EditNode = (kind: Insert, attrs: Attrs, pos: () => number | undefined) => void;
 type WidgetMeta = { slug: string; title: string };
 
-const definitions: Record<Insert, { label: string; node?: string; fields: Field[] }> = {
+export const definitions: Record<Insert, { label: string; node?: string; fields: Field[] }> = {
   link: { label: '链接', fields: [{ key: 'href', label: '链接地址', placeholder: 'https://…', max: 2048 }, { key: 'label', label: '链接文字', max: 200 }] },
   image: { label: '图片', node: 'image', fields: [{ key: 'src', label: '图片地址', placeholder: 'https://… 或 /…', max: 2048 }, { key: 'alt', label: '替代文字', max: 200 }] },
   video: { label: '视频', node: 'videoBlock', fields: [{ key: 'src', label: '视频地址', placeholder: 'https://…', max: 2048 }, { key: 'caption', label: '说明', max: 200 }] },
@@ -27,11 +26,11 @@ const definitions: Record<Insert, { label: string; node?: string; fields: Field[
   codeBlock: { label: '代码块', node: 'codeBlock', fields: [{ key: 'language', label: '语言', placeholder: 'typescript', max: 50 }] },
 };
 
-function isHttps(value: string) {
+export function isHttps(value: string) {
   if (!/^https:\/\//i.test(value)) return false;
   try { return new URL(value).protocol === 'https:'; } catch { return false; }
 }
-const isLocal = (value: string) => /^\/(?![/\\])/.test(value);
+export const isLocal = (value: string) => /^\/(?![/\\])/.test(value);
 function isImageUrl(value: string) {
   return isHttps(value) || isLocal(value) || Boolean(value && !/^\s*(?:[a-z][\w+.-]*:|[/\\]{2})/i.test(value));
 }
@@ -148,35 +147,7 @@ function embeddedNodes(edit: EditNode) {
   return [atom('widget'), atom('video'), atom('formula'), atom('equation')];
 }
 
-export function initializeArticleEditor(form: HTMLFormElement) {
-  const find = <T extends HTMLElement>(selector: string) => form.querySelector<T>(selector)!;
-  const surface = find('[data-visual]');
-  const controls = find('[data-visual-controls]');
-  const field = find<HTMLTextAreaElement>('[name=markdown]');
-  const editorError = find('[data-editor-error]');
-  const modeButtons = form.querySelectorAll<HTMLButtonElement>('[data-mode]');
-  const panel = document.querySelector<HTMLDialogElement>('[data-insert-panel]')!;
-  const metaDialog = document.querySelector<HTMLDialogElement>('[data-meta-dialog]')!;
-  const panelTitle = panel.querySelector('[data-insert-title]')!;
-  const panelFields = panel.querySelector<HTMLElement>('[data-insert-fields]')!;
-  const panelError = panel.querySelector<HTMLElement>('[data-insert-error]')!;
-  const apply = panel.querySelector<HTMLButtonElement>('[data-apply]')!;
-  const dialogForm = panel.querySelector<HTMLFormElement>('[data-insert-form]')!;
-  const tableTools = find('[data-table-tools]');
-  const more = find<HTMLDetailsElement>('[data-more]');
-  const blockStyle = form.querySelector('[data-block-style]') as unknown as HTMLSelectElement;
-  const blockStyleMenu = enhanceSelect(blockStyle, { variant: 'toolbar' });
-  const widgets: WidgetMeta[] = JSON.parse(find('[data-available-widgets]').textContent ?? '[]');
-  let mode: 'visual' | 'source' = 'visual';
-  let visualDirty = false;
-  let updateFrame = 0;
-  let original = field.value;
-  let widgetMenu: PopupSelectController | undefined;
-  let usePanel: (() => void) | undefined;
-
-  function sync() {
-    if (mode === 'visual' && visualDirty) field.value = tiptapToMarkdown(editor.getJSON() as Parameters<typeof tiptapToMarkdown>[0]);
-  }
+export function createArticleEditor(surface: HTMLElement, markdown: string, edit: EditNode, onUpdate: () => void) {
   const standard = StarterKit.configure({
     link: { openOnClick: false, enableClickSelection: true },
     trailingNode: false,
@@ -187,167 +158,71 @@ export function initializeArticleEditor(form: HTMLFormElement) {
       return ['img', mergeAttributes(attributes, isImageUrl(String(src ?? '')) ? { src } : {})];
     },
   });
-  const editor = new Editor({
+  return new Editor({
     element: surface,
     extensions: [standard, SafeImage.configure({ inline: true, allowBase64: false }), Table.configure({ renderWrapper: true }),
       TableRow, TableHeader, TableCell, TaskList, TaskItem.configure({ nested: true }), Placeholder.configure({ placeholder: '开始写正文…' }),
-      ...embeddedNodes((kind, attrs, pos) => openPanel(kind, attrs, pos))],
-    content: markdownToTiptap(original),
+      ...embeddedNodes(edit)],
+    content: markdownToTiptap(markdown),
     editorProps: { attributes: { class: 'prose tiptap-prose', 'aria-label': '可视化正文', role: 'textbox', 'aria-multiline': 'true' } },
-    onUpdate: () => {
-      visualDirty = true;
-      cancelAnimationFrame(updateFrame);
-      updateFrame = requestAnimationFrame(sync);
-      editorError.hidden = true;
-    },
+    onUpdate,
   });
+}
 
-  const marks = { bold: 'bold', italic: 'italic', strike: 'strike', code: 'code', link: 'link', quote: 'blockquote', bulletList: 'bulletList', orderedList: 'orderedList', taskList: 'taskList' };
-  const headingLevels = [1, 2, 3] as const;
-  function refreshTools() {
-    for (const control of form.querySelectorAll<HTMLButtonElement>('button[data-command][aria-pressed]')) {
-      const command = control.dataset.command!;
-      const mark = marks[command as keyof typeof marks];
-      const active = Boolean(mark && editor.isActive(mark));
-      control.setAttribute('aria-pressed', String(active));
+export function prepareInsert(editor: Editor, kind: Insert, attrs: Attrs = {}, position?: () => number | undefined) {
+  const { selection } = editor.state;
+  if (kind === 'link') attrs = { ...editor.getAttributes('link'), label: editor.state.doc.textBetween(selection.from, selection.to) };
+  if (kind === 'codeBlock' && editor.isActive('codeBlock')) attrs = editor.getAttributes('codeBlock');
+  return { kind, attrs, position, selection };
+}
+
+export function applyInsert(editor: Editor, { kind, attrs, position, selection }: ReturnType<typeof prepareInsert>, next: Attrs) {
+  const definition = definitions[kind];
+  let message = '';
+  switch (kind) {
+    case 'link':
+      if (next.href && !(isHttps(next.href) || isLocal(next.href) || /^(mailto:[^\s@]+@[^\s@]+|#[^\s]+)$/i.test(next.href))) message = '请输入有效的 HTTPS 链接、站内路径或锚点。';
+      if (!next.href && !editor.isActive('link')) message = '请输入链接地址。';
+      break;
+    case 'image': if (!(isHttps(next.src) || isLocal(next.src))) message = '请输入 HTTPS 图片地址或站内路径。'; break;
+    case 'video': if (!isHttps(next.src)) message = '请输入 HTTPS 视频地址。'; break;
+    case 'widget':
+      if (!next.name) message = '请选择一个组件。';
+      next.query = new URLSearchParams(next.query).toString();
+      break;
+    case 'formula': case 'equation': if (!next.latex) message = '请输入 LaTeX 公式。'; break;
+    case 'codeBlock': if (next.language && !/^[a-z0-9_+.-]+$/i.test(next.language)) message = '请输入有效的语言标识。'; break;
+  }
+  if (message) return message;
+  const chain = editor.chain().focus(undefined, { scrollIntoView: false });
+  if (position) {
+    const pos = position();
+    if (typeof pos === 'number') {
+      chain.command(({ tr }) => {
+        const node = tr.doc.nodeAt(pos);
+        if (!node || node.type.name !== definition.node) return false;
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...next });
+        return true;
+      }).run();
     }
-    const level = headingLevels.find(level => editor.isActive('heading', { level }));
-    const style = level ? `h${level}` : 'paragraph';
-    if (blockStyle.value !== style) {
-      blockStyle.value = style;
-      blockStyleMenu.sync();
-    }
-    tableTools.hidden = !editor.isActive('table');
-    find<HTMLButtonElement>('[data-command=undo]').disabled = !editor.can().undo();
-    find<HTMLButtonElement>('[data-command=redo]').disabled = !editor.can().redo();
-  }
-  editor.on('transaction', refreshTools);
-  refreshTools();
-  blockStyle.addEventListener('change', () => {
-    const level = headingLevels.find(level => blockStyle.value === `h${level}`);
-    const chain = editor.chain().focus();
-    if (level) chain.setHeading({ level }).run();
-    else chain.setParagraph().run();
-  });
+  } else if (kind === 'link') {
+    chain.setTextSelection({ from: selection.from, to: selection.to });
+    if (!next.href) chain.extendMarkRange('link').unsetLink().run();
+    else if ((next.label && next.label !== attrs.label) || (selection.empty && !editor.isActive('link'))) {
+      chain.insertContent({ type: 'text', text: next.label || next.href, marks: [{ type: 'link', attrs: { href: next.href } }] }).run();
+    } else chain.extendMarkRange('link').setLink({ href: next.href }).run();
+  } else if (kind === 'codeBlock') {
+    chain.setTextSelection({ from: selection.from, to: selection.to }).setNode('codeBlock', next).run();
+  } else {
+    chain.setTextSelection({ from: selection.from, to: selection.to });
+    if (kind === 'widget') chain.insertContentAt(selection.$to.depth ? selection.$to.after(1) : selection.to, [
+      { type: definition.node, attrs: next }, { type: 'paragraph' },
+    ] as JSONContent[]).run();
+    else chain.insertContent({ type: definition.node, attrs: next }).run();
+  }}
 
-  function closePanel() {
-    if (panel.open) panel.close();
-    widgetMenu?.destroy();
-    widgetMenu = undefined;
-    panelError.hidden = true;
-    usePanel = undefined;
-  }
-  function openPanel(kind: Insert, attrs: Attrs = {}, position?: () => number | undefined) {
-    const selection = editor.state.selection;
-    const definition = definitions[kind];
-    closePanel();
-    panelFields.replaceChildren();
-    if (kind === 'link') attrs = { ...editor.getAttributes('link'), label: editor.state.doc.textBetween(selection.from, selection.to) };
-    if (kind === 'codeBlock' && editor.isActive('codeBlock')) attrs = editor.getAttributes('codeBlock');
-    const inputs = new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>();
-    for (const field of definition.fields) {
-      const label = document.createElement('label');
-      label.textContent = field.label;
-      if (kind === 'widget' && field.key === 'name') {
-        const select = document.createElement('select');
-        select.setAttribute('aria-label', field.label);
-        const options = [...widgets];
-        if (attrs.name && !options.some(widget => widget.slug === attrs.name)) options.push({ slug: attrs.name, title: attrs.name });
-        const placeholder = new Option('选择组件', '');
-        placeholder.disabled = true;
-        select.replaceChildren(placeholder, ...options.map(widget => new Option(`${widget.title} · ${widget.slug}`, widget.slug)));
-        select.value = attrs.name || '';
-        const group = document.createElement('div');
-        group.className = 'widget-picker-field';
-        const title = document.createElement('span');
-        title.textContent = field.label;
-        group.appendChild(title);
-        group.appendChild(select);
-        panelFields.appendChild(group);
-        widgetMenu = enhanceSelect(select, { searchable: true, searchPlaceholder: '搜索组件名称或标识', emptyText: '暂无匹配的组件' });
-        inputs.set(field.key, select);
-      } else {
-        const input = document.createElement(kind === 'equation' ? 'textarea' : 'input');
-        input.value = attrs[field.key] ?? '';
-        if (field.placeholder) input.placeholder = field.placeholder;
-        if (field.max) input.maxLength = field.max;
-        label.appendChild(input);
-        inputs.set(field.key, input);
-        panelFields.appendChild(label);
-      }
-    }
-    panelTitle.textContent = `${position ? '编辑' : '添加'}${definition.label}`;
-    apply.textContent = position ? '应用更改' : '插入';
-    panel.showModal();
-    const first = widgetMenu?.trigger ?? inputs.values().next().value;
-    first?.focus();
-    usePanel = () => {
-      const next: Attrs = Object.fromEntries([...inputs].map(([key, input]) => [key, input.value.trim()]));
-      let message = '';
-      switch (kind) {
-        case 'link':
-          if (next.href && !(isHttps(next.href) || isLocal(next.href) || /^(mailto:[^\s@]+@[^\s@]+|#[^\s]+)$/i.test(next.href))) message = '请输入有效的 HTTPS 链接、站内路径或锚点。';
-          if (!next.href && !editor.isActive('link')) message = '请输入链接地址。';
-          break;
-        case 'image': if (!(isHttps(next.src) || isLocal(next.src))) message = '请输入 HTTPS 图片地址或站内路径。'; break;
-        case 'video': if (!isHttps(next.src)) message = '请输入 HTTPS 视频地址。'; break;
-        case 'widget':
-          if (!next.name) message = '请选择一个组件。';
-          next.query = new URLSearchParams(next.query).toString();
-          break;
-        case 'formula': case 'equation': if (!next.latex) message = '请输入 LaTeX 公式。'; break;
-        case 'codeBlock': if (next.language && !/^[a-z0-9_+.-]+$/i.test(next.language)) message = '请输入有效的语言标识。'; break;
-      }
-      if (message) { panelError.textContent = message; panelError.hidden = false; return; }
-      closePanel();
-      const chain = editor.chain().focus(undefined, { scrollIntoView: false });
-      if (position) {
-        const pos = position();
-        if (typeof pos === 'number') {
-          chain.command(({ tr }) => {
-            const node = tr.doc.nodeAt(pos);
-            if (!node || node.type.name !== definition.node) return false;
-            tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...next });
-            return true;
-          }).run();
-        }
-      } else if (kind === 'link') {
-        chain.setTextSelection({ from: selection.from, to: selection.to });
-        if (!next.href) chain.extendMarkRange('link').unsetLink().run();
-        else if ((next.label && next.label !== attrs.label) || (selection.empty && !editor.isActive('link'))) {
-          chain.insertContent({ type: 'text', text: next.label || next.href, marks: [{ type: 'link', attrs: { href: next.href } }] }).run();
-        } else chain.extendMarkRange('link').setLink({ href: next.href }).run();
-      } else if (kind === 'codeBlock') {
-        chain.setTextSelection({ from: selection.from, to: selection.to }).setNode('codeBlock', next).run();
-      } else {
-        chain.setTextSelection({ from: selection.from, to: selection.to });
-        if (kind === 'widget') chain.insertContentAt(selection.$to.depth ? selection.$to.after(1) : selection.to, [
-          { type: definition.node, attrs: next }, { type: 'paragraph' },
-        ] as JSONContent[]).run();
-        else chain.insertContent({ type: definition.node, attrs: next }).run();
-      }
-    };
-  }
-  dialogForm.addEventListener('submit', event => { event.preventDefault(); usePanel?.(); });
-  function dismissPanel() {
-    closePanel();
-    editor.commands.focus(undefined, { scrollIntoView: false });
-  }
-  panel.querySelectorAll('[data-cancel]').forEach(button => button.addEventListener('click', dismissPanel));
-  panel.addEventListener('cancel', event => { event.preventDefault(); dismissPanel(); });
-  panel.addEventListener('click', event => { if (event.target === panel) dismissPanel(); });
-
-  document.addEventListener('pointerdown', event => {
-    if (more.open && !event.composedPath().includes(more)) more.open = false;
-  });
-  more.addEventListener('keydown', event => {
-    if (!more.open || event.key !== 'Escape') return;
-    event.preventDefault();
-    more.open = false;
-    more.querySelector('summary')?.focus();
-  });
-
-  const actions = {
+export function editorActions(editor: Editor) {
+  return {
     bold: () => editor.chain().focus().toggleBold().run(), italic: () => editor.chain().focus().toggleItalic().run(),
     strike: () => editor.chain().focus().toggleStrike().run(), code: () => editor.chain().focus().toggleCode().run(),
     quote: () => editor.chain().focus().toggleBlockquote().run(), bulletList: () => editor.chain().focus().toggleBulletList().run(),
@@ -358,97 +233,4 @@ export function initializeArticleEditor(form: HTMLFormElement) {
     deleteRow: () => editor.chain().focus().deleteRow().run(), deleteColumn: () => editor.chain().focus().deleteColumn().run(),
     deleteTable: () => editor.chain().focus().deleteTable().run(),
   };
-  form.querySelectorAll<HTMLButtonElement>('[data-command]').forEach(control => control.addEventListener('click', () => {
-    const action = control.dataset.command!;
-    more.open = false;
-    if (Object.hasOwn(definitions, action)) openPanel(action as Insert);
-    else if (Object.hasOwn(actions, action)) {
-      closePanel();
-      actions[action as keyof typeof actions]();
-    }
-  }));
-
-  function switchMode(next: typeof mode) {
-    if (next !== mode && next === 'source') {
-      sync();
-      original = field.value;
-      closePanel();
-    } else if (next !== mode && next === 'visual' && field.value !== original) {
-      editor.commands.setContent(markdownToTiptap(field.value), { emitUpdate: false });
-      original = field.value;
-      visualDirty = false;
-    }
-    mode = next;
-    if (mode === 'source') blockStyleMenu.close();
-    surface.hidden = controls.hidden = mode === 'source';
-    field.hidden = mode === 'visual';
-    modeButtons.forEach(control => control.setAttribute('aria-pressed', String(control.dataset.mode === mode)));
-    editorError.hidden = true;
-  }
-  modeButtons.forEach(control => control.addEventListener('click', () => switchMode(control.dataset.mode === 'source' ? 'source' : 'visual')));
-  const metaOpen = find<HTMLButtonElement>('[data-meta-open]');
-  const metaSummary = find('[data-meta-summary]');
-  const metaForm = metaDialog.querySelector<HTMLFormElement>('[data-meta-form]')!;
-  const slugField = metaForm.querySelector<HTMLInputElement>('[data-meta-field=slug]')!;
-  const summaryField = metaForm.querySelector<HTMLTextAreaElement>('[data-meta-field=summary]')!;
-  const tagsField = metaForm.querySelector<HTMLInputElement>('[data-meta-field=tags]')!;
-  const coverField = metaForm.querySelector<HTMLInputElement>('[data-meta-field=cover]')!;
-  const coverPreview = metaDialog.querySelector<HTMLImageElement>('[data-cover-preview]')!;
-  const metaFields = { slug: slugField, summary: summaryField, tags: tagsField, cover: coverField };
-  const metadata = Object.entries(metaFields).map(([name, field]) => [field, find<HTMLInputElement>(`input[type=hidden][name=${name}]`)] as const);
-  function syncMeta() {
-    for (const [field, hidden] of metadata) hidden.value = field.value;
-    metaSummary.textContent = [slugField.value.trim() || '未设置文章路径', tagsField.value.trim()].filter(Boolean).join(' · ');
-    const cover = coverField.value.trim();
-    coverPreview.hidden = !isHttps(cover) && !isLocal(cover);
-    if (coverPreview.hidden) coverPreview.removeAttribute('src');
-    else if (coverPreview.getAttribute('src') !== cover) coverPreview.src = cover;
-  }
-  function closeMeta() {
-    if (metaDialog.open) metaDialog.close();
-    syncMeta();
-    metaOpen.focus({ preventScroll: true });
-  }
-  metaOpen.addEventListener('click', () => {
-    metaDialog.showModal();
-    (slugField.readOnly ? summaryField : slugField).focus();
-  });
-  metaForm.addEventListener('input', syncMeta);
-  metaForm.addEventListener('submit', event => { event.preventDefault(); closeMeta(); });
-  metaDialog.querySelector('[data-meta-close]')?.addEventListener('click', closeMeta);
-  metaDialog.addEventListener('click', event => { if (event.target === metaDialog) closeMeta(); });
-  metaDialog.addEventListener('cancel', event => { event.preventDefault(); closeMeta(); });
-  syncMeta();
-  find('[data-modes]').hidden = false;
-  field.required = false;
-  switchMode('visual');
-  form.addEventListener('submit', event => {
-    syncMeta();
-    sync();
-    if (!metaForm.checkValidity()) {
-      event.preventDefault();
-      if (!metaDialog.open) metaDialog.showModal();
-      metaForm.reportValidity();
-      return;
-    }
-    if (!field.value.trim() || field.value.length > field.maxLength) {
-      event.preventDefault();
-      editorError.textContent = field.value.trim() ? '正文超出 100,000 字符上限。' : '请输入文章正文。';
-      editorError.hidden = false;
-      if (mode === 'visual') editor.commands.focus();
-      else field.focus();
-    }
-  });
-  const saveButton = find<HTMLButtonElement>('button[type=submit]');
-  const requestSave = (event: KeyboardEvent) => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
-      event.preventDefault();
-      if (!panel.open) {
-        if (metaDialog.open) closeMeta();
-        form.requestSubmit(saveButton);
-      }
-    }
-  };
-  form.addEventListener('keydown', requestSave);
-  metaDialog.addEventListener('keydown', requestSave);
 }

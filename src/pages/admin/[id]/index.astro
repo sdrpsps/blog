@@ -1,7 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import Layout from '../../../layouts/Layout.astro';
-import ArticleEditor from '../../../components/ArticleEditor.astro';
+import ArticleEditor from '../../../components/ArticleEditor';
 import UnpublishArticle from '../../../components/UnpublishArticle.astro';
 import { formatDay, decodeRouteParam, getDraft, history, postPath, updateDraft } from '../../../lib/blog';
 import { listWidgets } from '../../../lib/widgets';
@@ -42,8 +42,8 @@ const actionLabels = { publish: '已发布', restore: '已恢复', unpublish: '�
 ---
 <Layout title="编辑文章" privatePage editorPage>
   <main id="main" class="shell inner article-editor-shell">
-    <ArticleEditor {values} {widgets} {draftPath} publicPath={draft.publicVersion ? postPath(draft.slug) : undefined} version={expected}>
-      {errorMessage && <p class="form-error" role="alert">{errorMessage}</p>}
+    <ArticleEditor client:only="react" {values} {widgets} {errorMessage} {draftPath} publicPath={draft.publicVersion ? postPath(draft.slug) : undefined} version={expected}>
+      <p slot="fallback" role="status">正在加载文章编辑器…</p>
     </ArticleEditor>
     {(events.length > 0 || draft.publicVersion) && <section class="mt-8">
       <div class="mb-[0.65rem] flex flex-wrap items-center justify-between gap-2">

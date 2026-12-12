@@ -1,7 +1,8 @@
 ---
 import { env } from 'cloudflare:workers';
 import Layout from '../../../layouts/Layout.astro';
-import WidgetWorkbench from '../../../components/WidgetWorkbench.astro';
+import WidgetWorkbench from '../../../components/WidgetWorkbench';
+import WidgetWorkbenchLoading from '../../../components/WidgetWorkbenchLoading.astro';
 import { assertFormOrigin, adminProblem } from '../../../lib/admin';
 import { BlogError } from '../../../lib/blog';
 import { saveWidget, widgetForm, widgetSchema } from '../../../lib/widgets';
@@ -61,8 +62,8 @@ if (Astro.request.method === 'POST') {
 ---
 <Layout title="新建组件" privatePage editorPage>
   <main id="main" class="shell inner workbench-shell">
-    <WidgetWorkbench {values}>
-      {errorMessage && <p class="form-error" role="alert">{errorMessage}</p>}
+    <WidgetWorkbench client:only="react" {values} {errorMessage}>
+      <WidgetWorkbenchLoading slot="fallback" />
     </WidgetWorkbench>
   </main>
 </Layout>

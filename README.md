@@ -66,6 +66,8 @@ curl http://127.0.0.1:4321/api/v1/drafts \
 
 发稿时，站主在 `/admin` 打开草稿，查看预览后点击发布。公开版本在下一次请求中可见。正文支持表格、代码块、数学公式，以及原生 SSR 折叠块（以 `> [!details: 标题]` 开头的引用块）。插入视频可用 `[!video: 视频说明](<https://example.com/video.mp4>)`，单独成段。学习笔记写作与组件选型指南公开托管于 [public/skills/learning-notes.md](public/skills/learning-notes.md)（线上 `/skills/learning-notes.md`）。
 
+后台文章编辑器和组件工作台通过 Astro 的 `client:only="react"` 在浏览器中加载，需要启用 JavaScript。文章编辑器使用 Tiptap，工作台使用 Monaco，两处的交互组件预览都在沙箱 iframe 中运行。Astro 仍负责鉴权、读取初始数据和处理表单提交。
+
 ## 插入交互组件
 
 首次部署组件运行器和 D1 迁移后，在 `/admin/widgets` 新建组件，粘贴单文件 TSX 和可选 CSS，保存后即可预览。组件可使用 React、Hooks 以及默认或命名函数导出。不支持其他 npm 依赖或本地模块；样式请单独填入 CSS。新增或修改组件不需要提交 Git 或重新部署。
