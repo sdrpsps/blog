@@ -53,9 +53,10 @@ export async function getPublic(d1: D1Database, slug: string) {
 }
 
 export function listDrafts(d1: D1Database) {
-  return createDb(d1).select(draftSummaryFields).from(posts)
+  const createdAt = sql<string>`COALESCE(${posts.createdAt}, ${revisions.createdAt})`;
+  return createDb(d1).select({ ...draftSummaryFields, createdAt, publishedAt: posts.firstPublishedAt }).from(posts)
     .innerJoin(revisions, eq(revisions.id, posts.draftVersion))
-    .orderBy(desc(posts.updatedAt), asc(posts.slug));
+    .orderBy(desc(sql`COALESCE(${posts.firstPublishedAt}, ${createdAt})`), asc(posts.slug));
 }
 
 export async function getDraft(d1: D1Database, id: string, owner?: string) {
@@ -234,8 +235,12 @@ export async function changePublication(
     : eq(posts.publicVersion, version);
   const changed = await db.update(posts).set({
     publicVersion: next,
-    firstPublishedAt: next === null ? posts.firstPublishedAt.getSQL() : sql`COALESCE(${posts.firstPublishedAt}, ${now})`,
-    publicUpdatedAt: now, lastAction: action, actionBy: actor, actionAt: now, updatedAt: now,
+    ...(next !== null && {
+      firstPublishedAt: sql`COALESCE(${posts.firstPublishedAt}, ${now})`,
+      publicUpdatedAt: now,
+      updatedAt: now,
+    }),
+    lastAction: action, actionBy: actor, actionAt: now,
   }).where(and(eq(posts.id, id), sql`${posts.publicVersion} IS ${expectedPublic}`, guard,
     sql`${posts.publicVersion} IS NOT ${next}`)).returning({ id: posts.id }).get();
   if (!changed) throw new BlogError(409, '文章状态或预览版本已变化，请重新核对。');

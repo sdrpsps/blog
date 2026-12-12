@@ -33,6 +33,7 @@ const { repo, repoId, categoryId } = config.giscus;
         <div class="post-meta">
           {tags.map(tag => <a class="tag-pill" href={`/posts?tag=${encodeURIComponent(tag)}`}>{tag}</a>)}
           <time datetime={post.publishedAt}>{formatDay(post.publishedAt)}</time>
+          {post.publicUpdatedAt > post.publishedAt && <time datetime={post.publicUpdatedAt}>更新于 {formatDay(post.publicUpdatedAt)}</time>}
         </div>
         {post.summary && <p class="post-intro">{post.summary}</p>}
       </header>

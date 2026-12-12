@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
+import UnpublishArticle from '../../components/UnpublishArticle.astro';
 import '../../styles/admin.css';
 import { formatDay, listDrafts } from '../../lib/blog';
 const drafts = await listDrafts(env.DB);
@@ -17,13 +18,24 @@ const drafts = await listDrafts(env.DB);
       </div>
     </header>
     {drafts.length > 0 ? <div class="grouped-list">
-      {drafts.map(draft => <a class="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-[0.65rem] px-[clamp(0.9rem,2.4vw,1.5rem)] py-3.5 hover:bg-fill-hover motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-[var(--ease-feedback)]" href={`/admin/${encodeURIComponent(draft.id)}`}>
-        <div>
-          <h2 class="font-serif text-[1.1875rem]/[1.4] font-[650]">{draft.title}</h2>
-          <div class="text-[0.875rem] text-label-3"><time datetime={draft.createdAt}>{formatDay(draft.createdAt)}</time>{draft.owner.startsWith('agent:') && ` · ${draft.owner}`}</div>
-        </div>
-        <span class:list={["status-badge", draft.publicVersion === draft.version ? "status-published" : draft.publicVersion ? "status-pending" : "status-draft"]}>{draft.publicVersion === draft.version ? '已发布' : draft.publicVersion ? '有未发布更新' : '未发布'}</span>
-      </a>)}
+      {drafts.map(draft => {
+        const draftPath = `/admin/${encodeURIComponent(draft.id)}`;
+        const date = draft.publishedAt ?? draft.createdAt;
+        return <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-[clamp(0.9rem,2.4vw,1.5rem)] py-3.5">
+          <a class="group grid min-h-12 min-w-0 flex-[1_1_14rem] content-center rounded-ui-sm [overflow-wrap:anywhere]" href={draftPath}>
+            <h2 class="font-serif text-[1.1875rem]/[1.4] font-[650] group-hover:text-accent-text">{draft.title}</h2>
+            <div class="text-[0.875rem] text-label-3">
+              {!draft.publishedAt && '创建于 '}<time datetime={date}>{formatDay(date)}</time>{draft.owner.startsWith('agent:') && ` · ${draft.owner}`}
+            </div>
+          </a>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class:list={["status-badge", draft.publicVersion === draft.version ? "status-published" : draft.publicVersion ? "status-pending" : "status-draft"]}>
+              {draft.publicVersion === draft.version ? '已发布' : draft.publicVersion ? '有未发布更新' : draft.publishedAt ? '已下架' : '未发布'}
+            </span>
+            {draft.publicVersion && <UnpublishArticle {draftPath} publicVersion={draft.publicVersion} fromList />}
+          </div>
+        </div>;
+      })}
     </div> : <p class="empty">还没有稿件。</p>}
   </main>
 </Layout>

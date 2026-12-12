@@ -11,7 +11,7 @@ import { authenticateAgentToken, createAgentToken, createAgentTokenSchema, listA
 import { compileWidgetModule, executeWidgetModule, resolveWidgetExport } from '../src/lib/widget-compiler.ts';
 import { PreviewParts, separateCompositePreview } from '../src/lib/widget-preview-parts.ts';
 import { deleteWidget, getWidget, getWidgetsBySlugs, listWidgets, saveWidget, serializeWidget, widgetSchema } from '../src/lib/widgets.ts';
-import { BlogError, createDraft, extractExcerpt, getDraft, getPublic, getPublishedRevision, history, changePublication, updateDraft } from '../src/lib/blog.ts';
+import { BlogError, createDraft, extractExcerpt, getDraft, getPublic, getPublishedRevision, history, listDrafts, changePublication, updateDraft } from '../src/lib/blog.ts';
 
 const migrationsDir = new URL('../migrations/', import.meta.url);
 const migrationFiles = (await readdir(migrationsDir)).filter(file => file.endsWith('.sql')).sort();
@@ -263,12 +263,49 @@ test('publication requires the reviewed draft and leaves the live version intact
   assert.equal((await getPublic(db, 'example')).title, 'Second');
   await changePublication(db, id, 'restore', version, revised.version, owner);
   assert.equal((await getPublic(db, 'example')).title, 'First');
+  const readDates = db.sqlite.prepare('SELECT first_published_at, public_updated_at, updated_at FROM posts WHERE id = ?');
+  const beforeUnpublish = readDates.get(id);
+  t.mock.timers.tick(1000);
+  await assert.rejects(changePublication(db, id, 'unpublish', revised.version, revised.version, owner), { status: 409 });
   await changePublication(db, id, 'unpublish', version, version, owner);
   assert.equal(await getPublic(db, 'example'), null);
+  assert.deepEqual(readDates.get(id), beforeUnpublish);
+  assert.equal((await listDrafts(db))[0].publishedAt, beforeUnpublish.first_published_at);
   const events = await history(db, id);
   assert.deepEqual(events.map(event => event.actor), Array(4).fill(owner));
   assert.deepEqual(events.map(event => event.action), ['unpublish', 'restore', 'publish', 'publish']);
+  assert.ok(events[0].createdAt > beforeUnpublish.public_updated_at);
+  await changePublication(db, id, 'publish', revised.version, null, owner);
+  assert.equal((await getPublic(db, 'example')).publishedAt, beforeUnpublish.first_published_at);
   assert.deepEqual(db.sqlite.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('the admin list combines publication dates and draft creation dates through updates and unpublishing', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-05-01T00:00:00Z') });
+  const db = createDb();
+  const owner = 'owner';
+  const content = { title: 'Example', markdown: 'First draft', summary: null, tags: [], cover: null };
+  const older = (await createDraft(db, { ...content, slug: 'older' }, owner)).draft;
+  await changePublication(db, older.id, 'publish', older.version, null, owner);
+
+  t.mock.timers.tick(1000);
+  const unpublished = (await createDraft(db, { ...content, slug: 'unpublished' }, owner)).draft;
+
+  t.mock.timers.tick(1000);
+  const newer = (await createDraft(db, { ...content, slug: 'newer' }, owner)).draft;
+  await changePublication(db, newer.id, 'publish', newer.version, null, owner);
+
+  t.mock.timers.tick(1000);
+  const revised = await updateDraft(db, older.id, older.version, { ...content, slug: 'older', markdown: 'Revised' }, owner);
+  await changePublication(db, older.id, 'publish', revised.version, older.version, owner);
+  await updateDraft(db, unpublished.id, unpublished.version, { ...content, slug: 'unpublished', markdown: 'Revised draft' }, owner);
+  const drafts = await listDrafts(db);
+  assert.deepEqual(drafts.map(draft => draft.id), [newer.id, unpublished.id, older.id]);
+  assert.equal(drafts[1].createdAt, unpublished.createdAt);
+
+  t.mock.timers.tick(1000);
+  await changePublication(db, older.id, 'unpublish', revised.version, revised.version, owner);
+  assert.deepEqual((await listDrafts(db)).map(draft => draft.id), [newer.id, unpublished.id, older.id]);
 });
 
 test('widget registry validates, upserts, deduplicates lookups, and deletes', async () => {

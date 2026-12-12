@@ -1,0 +1,22 @@
+---
+interface Props {
+  draftPath: string;
+  publicVersion: string;
+  fromList?: boolean;
+}
+const { draftPath, publicVersion, fromList } = Astro.props;
+---
+<form method="post" action={`${draftPath}/unpublish`} data-unpublish>
+  <input type="hidden" name="version" value={publicVersion} />
+  {fromList && <input type="hidden" name="fromList" value="1" />}
+  <button class="btn-danger btn-sm" type="submit">下架文章</button>
+</form>
+<script>
+  document.querySelectorAll('form[data-unpublish]').forEach(form => {
+    form.addEventListener('submit', event => {
+      if (!window.confirm('下架后，读者将无法访问这篇文章。已保存的草稿会保留。确定下架吗？')) {
+        event.preventDefault();
+      }
+    });
+  });
+</script>

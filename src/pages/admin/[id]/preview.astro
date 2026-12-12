@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import Layout from '../../../layouts/Layout.astro';
 import ArticleBody from '../../../components/ArticleBody.astro';
+import UnpublishArticle from '../../../components/UnpublishArticle.astro';
 import '../../../styles/admin.css';
 import { changePublication, decodeRouteParam, getDraft, getPublishedRevision, postPath } from '../../../lib/blog';
 import { adminProblem, assertFormOrigin } from '../../../lib/admin';
@@ -45,16 +46,12 @@ if (Astro.request.method === 'POST') {
         <span class:list={["status-badge", oldVersion ? "status-pending" : "status-draft"]}>{oldVersion ? '历史版本预览' : '草稿预览'}</span>
       </div>
       <div class="ms-auto flex flex-wrap items-center gap-x-[0.8rem] gap-y-2">
-        {draft.publicVersion && <form method="post">
-          <input type="hidden" name="version" value={draft.publicVersion} />
-          <input type="hidden" name="current" value={draft.publicVersion} />
-          <button class="btn-danger btn-sm" type="submit" name="action" value="unpublish">下架文章</button>
-        </form>}
+        {draft.publicVersion && <UnpublishArticle {draftPath} publicVersion={draft.publicVersion} />}
         {version.version !== draft.publicVersion && <form method="post">
           <input type="hidden" name="version" value={version.version} />
           <input type="hidden" name="current" value={draft.publicVersion ?? ''} />
           <button class="btn-primary btn-sm" type="submit" name="action" value={oldVersion ? 'restore' : 'publish'}>
-            {oldVersion ? '恢复此版本' : '发布文章'} <span aria-hidden="true">↗</span>
+            {oldVersion ? '恢复并公开此版本' : draft.publicVersion ? '发布草稿更新' : draft.publishedAt ? '重新发布文章' : '首次发布文章'} <span aria-hidden="true">↗</span>
           </button>
         </form>}
       </div>
